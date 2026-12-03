@@ -239,10 +239,8 @@
 <circle cx="1086" cy="184" r="9" fill="#ff5f57" stroke="#111" stroke-width="1.2"/>
 <circle cx="1110" cy="184" r="9" fill="#febc2e" stroke="#111" stroke-width="1.2"/>
 <circle cx="1134" cy="184" r="9" fill="#28c840" stroke="#111" stroke-width="1.2"/>
-<rect x="1162" y="168" width="70" height="40" rx="12" fill="#c4c4c4" stroke="#111" stroke-width="2.2"/>
-<rect x="1240" y="168" width="70" height="40" rx="12" fill="#7d7d7d" stroke="#111" stroke-width="2.2"/>
-<text x="1275" y="195" font-family="Helvetica, Arial, 'DejaVu Sans', sans-serif" font-size="19" font-weight="bold" fill="#111" text-anchor="middle">Tab 2</text>
-<rect x="1318" y="168" width="70" height="40" rx="12" fill="#c4c4c4" stroke="#111" stroke-width="2.2"/>
+<rect x="1162" y="168" width="226" height="40" rx="12" fill="#c4c4c4" stroke="#111" stroke-width="2.2"/>
+<text x="1275" y="195" font-family="Helvetica, Arial, 'DejaVu Sans', sans-serif" font-size="19" font-weight="normal" fill="#111" text-anchor="middle">github.com</text>
 <text x="1254.0" y="428" font-family="Helvetica, Arial, 'DejaVu Sans', sans-serif" font-size="27" font-weight="bold" fill="#111" text-anchor="middle">GitHub UI</text>
 <rect x="1078" y="214" width="62" height="176" fill="#f3f4f6"/>
 <rect x="1084" y="222" width="34" height="6" rx="3" fill="#9ca3af"/>
