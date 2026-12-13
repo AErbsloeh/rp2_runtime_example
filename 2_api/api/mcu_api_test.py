@@ -83,6 +83,8 @@ def test_charac_system(dut: DeviceAPI):
     assert rslt.system == "IDLE"
     assert rslt.clock in [125000, 150000]
     assert rslt.firmware == "0.1"
+    assert len(rslt.firmware_hash) == 8
+    int(rslt.firmware_hash, 16)
     assert 20.0 < rslt.temp < 36.0
 
 

@@ -1,2 +1,5 @@
 #pragma once
 #define PROGRAM_VERSION "@PROGRAM_VERSION@"
+// Hash (first 4 bytes of SHA-256) of the C sources of the firmware without comments, created while building (cmake/version_hash.cmake)
+#define PROGRAM_HASH 0x@PROGRAM_HASH@u
+#define PROGRAM_HASH_STR "@PROGRAM_HASH@"

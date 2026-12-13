@@ -151,6 +151,7 @@ class SystemState:
         runtime:    Float with actual execution runtime after last reset [sec.]
         clock:      Integer with System Clock [kHz]
         firmware:   String with a firmware version on board
+        firmware_hash:  String with the hash (8 hex digits) of the C sources of the firmware without comments (version.h)
         temp:       Float with temperature [°C] of the board
     """
 
@@ -159,6 +160,7 @@ class SystemState:
     runtime: float
     clock: int
     firmware: str
+    firmware_hash: str
     temp: float
 
 

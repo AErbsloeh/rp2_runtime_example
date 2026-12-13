@@ -1,0 +1,42 @@
+# Creates version.h from version.h.in with a hash of the C sources of the firmware project.
+# Comments are removed with the preprocessor of the compiler and whitespace is normalized, so changes of
+# comments and formatting between tokens do not change the hash. Only changes of the code do.
+#
+# Usage: cmake -DSRC_DIR=<0_firmware> -DC_COMPILER=<compiler> -DPROGRAM_VERSION=<x.y>
+#              -DTEMPLATE=<version.h.in> -DOUTPUT=<version.h> -P version_hash.cmake
+
+foreach(var SRC_DIR C_COMPILER PROGRAM_VERSION TEMPLATE OUTPUT)
+    if(NOT DEFINED ${var})
+        message(FATAL_ERROR "version_hash.cmake: ${var} is not defined")
+    endif()
+endforeach()
+
+file(GLOB_RECURSE SOURCE_FILES RELATIVE ${SRC_DIR} ${SRC_DIR}/*.c ${SRC_DIR}/*.h ${SRC_DIR}/*.pio)
+list(FILTER SOURCE_FILES EXCLUDE REGEX "(^|/)build[^/]*/")
+list(SORT SOURCE_FILES)
+
+set(HASH_INPUT "")
+foreach(rel ${SOURCE_FILES})
+    if(rel MATCHES "\\.pio$")
+        file(READ ${SRC_DIR}/${rel} content)
+        string(REGEX REPLACE ";[^\n]*" "" content "${content}")
+    else()
+        execute_process(
+            COMMAND ${C_COMPILER} -x c -fpreprocessed -dD -E -P ${SRC_DIR}/${rel}
+            OUTPUT_VARIABLE content
+            ERROR_VARIABLE error_text
+            RESULT_VARIABLE result
+        )
+        if(NOT result EQUAL 0)
+            message(FATAL_ERROR "version_hash.cmake: removing comments of ${rel} failed: ${error_text}")
+        endif()
+    endif()
+    string(REGEX REPLACE "[ \t\r\n]+" " " content "${content}")
+    string(APPEND HASH_INPUT "${rel}\n${content}\n")
+endforeach()
+
+string(SHA256 HASH_FULL "${HASH_INPUT}")
+string(SUBSTRING ${HASH_FULL} 0 8 PROGRAM_HASH)
+
+# configure_file only writes the output if its content changes, so only the files which include version.h are rebuilt
+configure_file(${TEMPLATE} ${OUTPUT} @ONLY)

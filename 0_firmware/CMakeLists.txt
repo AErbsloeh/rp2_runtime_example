@@ -50,7 +50,28 @@ add_executable(main
 
 pico_set_program_name(main "main")
 pico_set_program_version(main "${PROGRAM_VERSION}")
-configure_file(version.h.in version.h @ONLY)
+
+# version.h with the version and the hash of the C sources (without comments): created while configuring (for the IDE)
+# and by the target version_hash with each build, so the hash always matches the code
+set(VERSION_HASH_COMMAND ${CMAKE_COMMAND}
+    -DSRC_DIR=${CMAKE_CURRENT_LIST_DIR}
+    -DC_COMPILER=${CMAKE_C_COMPILER}
+    -DPROGRAM_VERSION=${PROGRAM_VERSION}
+    -DTEMPLATE=${CMAKE_CURRENT_LIST_DIR}/version.h.in
+    -DOUTPUT=${CMAKE_BINARY_DIR}/version.h
+    -P ${CMAKE_CURRENT_LIST_DIR}/cmake/version_hash.cmake
+)
+execute_process(COMMAND ${VERSION_HASH_COMMAND} RESULT_VARIABLE VERSION_HASH_RESULT)
+if(NOT VERSION_HASH_RESULT EQUAL 0)
+    message(FATAL_ERROR "Creating version.h failed")
+endif()
+add_custom_target(version_hash
+    COMMAND ${VERSION_HASH_COMMAND}
+    BYPRODUCTS ${CMAKE_BINARY_DIR}/version.h
+    COMMENT "Creating version.h with the hash of the C sources"
+    VERBATIM
+)
+add_dependencies(main version_hash)
 target_include_directories(main PRIVATE ${CMAKE_BINARY_DIR})
 
 if(TRANSPORT_BACKEND STREQUAL "wifi")

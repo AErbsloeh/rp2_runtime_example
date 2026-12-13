@@ -58,7 +58,7 @@ dut.echo_value(-1234)    # loopback of one signed 24 bit integer (returns the va
 dut.process_data(-1234)  # puts one signed 24 bit integer into the first value of the input block and starts `run_sequential` of the firmware (no response, the result is part of the DAQ stream `data1`, read it with `dut.read_processing_results()`)
 dut.apply_data(np.array([[1], [2]], dtype="<u2"))  # writes a whole input block (layout: `dut.get_processing_layout()`), each transmission has a counter
 dut.process_data()  # hands the applied block to `run_sequential`
-dut.get_state()          # system state and active pins
+dut.get_state()          # system state, active pins, firmware version and hash of the firmware sources (`firmware_hash`)
 dut.toggle_led()         # also enable_led(), disable_led()
 dut.do_reset()           # restart of the firmware
 ```
