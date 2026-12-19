@@ -2,7 +2,7 @@ from pathlib import Path
 
 import numpy as np
 
-from .definitions import Commands
+from .definitions import Commands, DaqDataType
 from .src._basic_api import BasicAPI
 from .src._helper import (
     DataAcquisitionConfig,
@@ -63,14 +63,16 @@ class DeviceAPI(BasicAPI):
         The device sends the results block by block (e.g. 32 samples per packet), so the values of several `process_data` calls
         arrive together and later. The packets of other streams are dropped. It reads the device itself, so do not use it while the
         DAQ threads of `start_daq` read the device (in this case use the LSL stream of the DAQ stream, e.g. `data1`)
-        :param stream_index:    Index of the DAQ stream with the results in firmware order (-1: last stream)
+        :param stream_index:    Index of the DAQ stream with the results in firmware order, without the system stream
+                                (DaqDataType.SYSTEM) (-1: last stream)
         :param timeout:         Time in seconds to wait for the next packet
         :return:                List with [samples][channels] of all packets received until the timeout (empty without data)
         """
         if not self._daq_streams:
             num_streams = self._get_number_daq_tasks()
             self._register_daq_streams([self.get_daq_characteristics(idx) for idx in range(num_streams)])
-        head_result = list(self._daq_streams)[stream_index]
+        heads = [head for head, config in self._daq_streams.items() if config.data_type != DaqDataType.SYSTEM]
+        head_result = heads[stream_index]
         timeout_before = self._device.timeout
         self._device.timeout = timeout
         results: list[list[int]] = []
@@ -186,7 +188,9 @@ class DeviceAPI(BasicAPI):
             )
             stream_idx += 1
 
-        self._device.timeout = 2 / min(config.sampling_rate for config in daq_configs)
+        # the slow system stream (one packet every few seconds) does not set the read timeout
+        rates = [config.sampling_rate for config in daq_configs if config.data_type != DaqDataType.SYSTEM]
+        self._device.timeout = 2 / min(rates or [config.sampling_rate for config in daq_configs])
         self._threads.start()
         if do_record:
             try:

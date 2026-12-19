@@ -119,7 +119,30 @@ daq_data_t daq_config1 = {
     .new_data = false
 };
 
-daq_data_t* const daq_streams[] = {&daq_config0, &daq_config1};
+#ifndef DAQ_TYPE_SYSTEM
+    #define DAQ_TYPE_SYSTEM 0x06    // for a rp2_runtime_library without the system stream type
+#endif
+/* System state as own DAQ stream (state, clock in 10 kHz, pins, raw value of the temperature sensor), sent with its own
+   timer (tmr_system_hndl) while the DAQ runs. So the host gets the state as packet with CRC between the other DAQ packets
+   (GET_SYSTEM_STATE would mix its answer into the DAQ packets) */
+daq_data_t daq_config_system = {
+    .packet_id = 0xC0,
+    .packet_tail = 0xC1,
+    .iteration = 0,
+    .runtime_first = 0,
+    .runtime_last = 0,
+    .is_signed = false,
+    .element_size = sizeof(uint16_t),
+    .data_type = DAQ_TYPE_SYSTEM,
+    .num_channels = 4,
+    .num_samples = 1,
+    .send_mode = DAQ_MODE_SAMPLE,
+    .new_data = false
+};
+
+daq_data_t* const daq_streams[] = {&daq_config0, &daq_config1, &daq_config_system};
+// Timer of each stream (same order as daq_streams), used for the sampling period in GET_CHARAC_DAQ
+tmr_repeat_irq_t* const daq_stream_timers[] = {&tmr_daq0_hndl, &tmr_daq0_hndl, &tmr_system_hndl};
 const uint8_t daq_num_streams = sizeof(daq_streams) / sizeof(daq_streams[0]);
 
 /*! \brief IRQ routine of the DAQ timer: reads the sensors, writes the raw data into daq_config0 and hands all channels over to the processing on core 1 (run_sequential selects the data)
@@ -145,6 +168,31 @@ tmr_repeat_irq_t tmr_daq0_hndl = {
     .enable_state = false,
     .init_done = false,
     .func_irq = irq_tmr_daq0
+};
+
+/*! \brief IRQ routine of the system timer: writes the system state into daq_config_system (also called once at the start of the DAQ)
+    \param rt     Pointer to the repeating timer (not used, can be NULL)
+    \return       true to keep the timer running
+*/
+uint16_t data_system[4] = {0, 0, 0, 0};
+bool irq_tmr_system(repeating_timer_t *rt){
+    (void)rt;
+    data_system[0] = (uint16_t)get_system_state();
+    data_system[1] = (uint16_t)(clock_get_hz(clk_sys) / 10000);
+    data_system[2] = (uint16_t)(get_state_default_led() << 0);
+    data_system[3] = rp2_adc_read_raw(&adc_temp);
+    daq_irq_process(&daq_config_system, data_system);
+    return true;
+};
+repeating_timer_t tmr_system;
+tmr_repeat_irq_t tmr_system_hndl = {
+    .timer = &tmr_system,
+    .irq_number = 1,
+    .period_us = -1000000,
+    .alarm_done = false,
+    .enable_state = false,
+    .init_done = false,
+    .func_irq = irq_tmr_system
 };
 
 

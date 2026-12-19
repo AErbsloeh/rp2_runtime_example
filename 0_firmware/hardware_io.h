@@ -49,9 +49,13 @@ extern transport_rx_buffer_t rx_buffer;
 // --- DAQ Sampling
 extern daq_data_t daq_config0;
 extern daq_data_t daq_config1;
+extern daq_data_t daq_config_system;
 extern daq_data_t* const daq_streams[];
+extern tmr_repeat_irq_t* const daq_stream_timers[];
 extern const uint8_t daq_num_streams;
 extern tmr_repeat_irq_t tmr_daq0_hndl;
+extern tmr_repeat_irq_t tmr_system_hndl;
+bool irq_tmr_system(repeating_timer_t *rt);
 
 // --- Data processing on core 1
 extern const processing_config_t processing_config;

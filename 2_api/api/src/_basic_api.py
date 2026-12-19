@@ -25,6 +25,11 @@ from ._interface_udp import InterfaceUdp
 from ._live_visualize import ChannelConfig, LivePlotterChannelConfig
 from ._lsl import ThreadLSL
 
+SYSTEM_STREAM_NAME = "system"
+# Channels of the system stream of the firmware (daq_config_system): state, clock [10 kHz], pins, raw value of the temperature sensor
+SYSTEM_STREAM_LABELS = ("state", "clock", "pins", "temp_raw")
+SYSTEM_STREAM_UNITS = ("", "10 kHz", "", "LSB")
+
 
 class BasicAPI:
     """Generic base of the device API: connection (USB or WiFi), RPC protocol, system state, LED and the reading
@@ -506,8 +511,16 @@ class BasicAPI:
                 name=name,
                 head_cmd=config.head_cmd,
                 sampling_rate=config.sampling_rate,
-                channel_labels=[f"CH{idx}" for idx in range(config.num_channels)],
-                channel_units=["LSB" for _ in range(config.num_channels)],
+                channel_labels=(
+                    list(SYSTEM_STREAM_LABELS)
+                    if config.data_type == DaqDataType.SYSTEM and config.num_channels == len(SYSTEM_STREAM_LABELS)
+                    else [f"CH{idx}" for idx in range(config.num_channels)]
+                ),
+                channel_units=(
+                    list(SYSTEM_STREAM_UNITS)
+                    if config.data_type == DaqDataType.SYSTEM and config.num_channels == len(SYSTEM_STREAM_UNITS)
+                    else ["LSB" for _ in range(config.num_channels)]
+                ),
                 channel_layout=[[idx] for idx in range(config.num_channels)],
                 is_batch=config.send_batch,
             )
@@ -534,7 +547,11 @@ class BasicAPI:
         self._register_daq_streams(daq_configs)
 
         if stream_names is None:
-            stream_names = ["data0"] + [f"data{idx}" for idx in range(1, num_daq_tasks)]
+            # the stream with the system state (DaqDataType.SYSTEM) is called "system", the others data0, data1, ...
+            stream_names = [
+                SYSTEM_STREAM_NAME if config.data_type == DaqDataType.SYSTEM else f"data{idx}"
+                for idx, config in enumerate(daq_configs)
+            ]
         if len(stream_names) != num_daq_tasks or len(set(stream_names)) != num_daq_tasks:
             raise ValueError(f"stream_names needs {num_daq_tasks} unique names, got {stream_names}")
         streams = self._build_streams(stream_names, daq_configs)

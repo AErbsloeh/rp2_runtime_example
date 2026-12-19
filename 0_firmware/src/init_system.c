@@ -49,10 +49,10 @@ bool init_system(void){
 	if(rp2_adc_init(&adc_temp))
 		num_init_done++;
 
-    // --- DAQ streams (all share the same timer, counted as one device)
+    // --- DAQ streams (each with the timer of daq_stream_timers, counted as one device)
     bool daq_init_ok = true;
     for(uint8_t idx = 0; idx < daq_num_streams; idx++){
-        daq_init_ok &= daq_init_sampling(&tmr_daq0_hndl, daq_streams[idx]);
+        daq_init_ok &= daq_init_sampling(daq_stream_timers[idx], daq_streams[idx]);
     }
     if(daq_init_ok)
         num_init_done++;
