@@ -4,6 +4,16 @@
 #
 # Usage: cmake -DSRC_DIR=<0_firmware> -DC_COMPILER=<compiler> -DPROGRAM_VERSION=<x.y>
 #              -DTEMPLATE=<version.h.in> -DOUTPUT=<version.h> -P version_hash.cmake
+#        cmake -DPRINT_ONLY=ON -DOUTPUT=<version.h> -P version_hash.cmake  (prints version and hash of version.h)
+
+if(PRINT_ONLY)
+    file(STRINGS ${OUTPUT} VERSION_LINES REGEX "#define PROGRAM_(VERSION|HASH_STR) ")
+    string(REGEX MATCH "PROGRAM_VERSION \"([^\"]*)\"" _ "${VERSION_LINES}")
+    set(PRINT_VERSION "${CMAKE_MATCH_1}")
+    string(REGEX MATCH "PROGRAM_HASH_STR \"([0-9a-fA-F]+)\"" _ "${VERSION_LINES}")
+    message(STATUS "Firmware ${PRINT_VERSION}, hash of the C sources: ${CMAKE_MATCH_1}")
+    return()
+endif()
 
 foreach(var SRC_DIR C_COMPILER PROGRAM_VERSION TEMPLATE OUTPUT)
     if(NOT DEFINED ${var})
@@ -37,6 +47,8 @@ endforeach()
 
 string(SHA256 HASH_FULL "${HASH_INPUT}")
 string(SUBSTRING ${HASH_FULL} 0 8 PROGRAM_HASH)
+
+message(STATUS "Firmware ${PROGRAM_VERSION}, hash of the C sources: ${PROGRAM_HASH}")
 
 # configure_file only writes the output if its content changes, so only the files which include version.h are rebuilt
 configure_file(${TEMPLATE} ${OUTPUT} @ONLY)

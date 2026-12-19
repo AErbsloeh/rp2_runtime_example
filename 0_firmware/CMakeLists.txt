@@ -210,3 +210,9 @@ target_include_directories(main PUBLIC
     ${CMAKE_CURRENT_LIST_DIR}
 )
 pico_add_extra_outputs(main)
+# Version and hash of the C sources at the end of the build output (from version.h of this build)
+add_custom_command(TARGET main POST_BUILD
+    COMMAND ${CMAKE_COMMAND} -DPRINT_ONLY=ON -DOUTPUT=${CMAKE_BINARY_DIR}/version.h
+            -P ${CMAKE_CURRENT_LIST_DIR}/cmake/version_hash.cmake
+    VERBATIM
+)
