@@ -11,7 +11,7 @@ from socket import (
 from typing import Optional
 
 
-class InterfaceWifi:
+class InterfaceTcp:
     __logger: Logger
     __device: Optional[socket]
     __BYTES_HEAD: int
@@ -26,7 +26,7 @@ class InterfaceWifi:
         num_bytes_data: int = 2,
         timeout: float = 1.0,
     ) -> None:
-        """Class for interacting with TCP devices using WiFi
+        """Class for interacting with TCP devices (WiFi or Ethernet)
         :param host:           String with IP address or hostname of the device
         :param port:           Integer with TCP port of the device
         :param num_bytes_head: Number of bytes head, implemented on Pico
@@ -84,7 +84,7 @@ class InterfaceWifi:
 
     def _get_device(self) -> socket:
         if self.__device is None:
-            raise ConnectionError("WiFi socket is not open")
+            raise ConnectionError("TCP socket is not open")
         return self.__device
 
     def read(self, no_bytes: int) -> bytes:

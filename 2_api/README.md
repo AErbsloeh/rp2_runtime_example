@@ -4,7 +4,7 @@ Host side of the RP2xxx runtime template. It talks to the firmware in `0_firmwar
 ## Features
 | Area                   | What you get                                                                                                                                              | Where                                                               |
 |------------------------|-----------------------------------------------------------------------------------------------------------------------------------------------------------|---------------------------------------------------------------------|
-| Device control         | USB or WiFi (TCP) connection, reset, state and pin readout, LED control, echo test                                                                        | `DeviceAPI`                                                         |
+| Device control         | USB, TCP (WiFi or Ethernet) or UDP (Ethernet) connection, reset, state and pin readout, LED control, echo test                                                                        | `DeviceAPI`                                                         |
 | Data acquisition       | Several DAQ streams of the firmware at once, sample or batch transfer, CRC check, package-loss detection, re-synchronisation, sampling rates below 10 kHz | `DeviceAPI.start_daq`                                               |
 | Live streaming         | Each DAQ stream is published as LSL stream (`data0`, `data1`, ...), optionally a processed stream `filt`                                                  | `DeviceAPI.start_daq`                                               |
 | C reader (optional)    | Reading, decoding and pushing the DAQ packets into LSL in a C thread (`api/c_reader`), for high data rates                                                      | `DeviceAPI.start_daq(use_c_reader=True)`                            |
@@ -47,11 +47,12 @@ dut.stop_daq()
 Further scripts are listed in [Examples](#examples).
 
 ## Device Control
-The API has two layers: `BasicAPI` (`api/src/_basic_api.py`) is generic and does not need changes: connection via USB or WiFi, RPC protocol, system state, LED, reading and decoding of the DAQ packets, preparation of the DAQ and LSL stream descriptions, `stop_daq`/`wait_daq`/`do_reset` and the plot definitions (also from JSON). `DeviceAPI` (`api/mcu_api.py`) is the application-specific part which you adapt: `start_daq` with the LSL threads that run during the DAQ (processing, recording, plot) and the data processing.
+The API has two layers: `BasicAPI` (`api/src/_basic_api.py`) is generic and does not need changes: connection via USB, TCP or UDP, RPC protocol, system state, LED, reading and decoding of the DAQ packets, preparation of the DAQ and LSL stream descriptions, `stop_daq`/`wait_daq`/`do_reset` and the plot definitions (also from JSON). `DeviceAPI` (`api/mcu_api.py`) is the application-specific part which you adapt: `start_daq` with the LSL threads that run during the DAQ (processing, recording, plot) and the data processing.
 
 ```python
 dut = DeviceAPI()                                                       # USB (com_name="AUTOCOM" searches the port)
-dut = DeviceAPI(transport="wifi", host="172.20.10.5", port=4242)       # WiFi (TCP), needs the WiFi transport in the firmware
+dut = DeviceAPI(transport="tcp", host="172.20.10.5", port=4242)        # TCP: WiFi (firmware backend wifi) or Ethernet (eth_tcp), "wifi" works too
+dut = DeviceAPI(transport="udp", host="192.168.1.50", port=4242)       # UDP: Ethernet (firmware backend eth_udp), no protection against lost data
 
 dut.echo("hello")        # communication test with a string
 dut.echo_value(-1234)    # loopback of one signed 24 bit integer (returns the value from the device)

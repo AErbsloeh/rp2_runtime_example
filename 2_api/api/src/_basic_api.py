@@ -20,7 +20,8 @@ from ._helper import (
     get_path_to_project,
 )
 from ._interface_serial import InterfaceSerial, get_comport_name
-from ._interface_wifi import InterfaceWifi
+from ._interface_tcp import InterfaceTcp
+from ._interface_udp import InterfaceUdp
 from ._live_visualize import ChannelConfig, LivePlotterChannelConfig
 from ._lsl import ThreadLSL
 
@@ -33,7 +34,7 @@ class BasicAPI:
     _logger: Logger
     _num_bytes_head: int = 1
     _num_bytes_data: int = 3
-    _device: InterfaceSerial | InterfaceWifi
+    _device: InterfaceSerial | InterfaceTcp | InterfaceUdp
     _daq_streams: dict[int, DataAcquisitionConfig]
     _daq_dtypes: dict[int, np.dtype]
     _rx_buffer: bytearray = bytearray()
@@ -60,9 +61,9 @@ class BasicAPI:
         """Interface class for handling with a custom DAQ device
         :param com_name:    String with the serial port name of the used device
         :param timeout:     Floating value with timeout for the communication [Default, not during DAQ]
-        :param transport:   String with transport backend, either "usb" or "wifi"
-        :param host:        String with IP address or hostname for WiFi transport
-        :param port:        Integer with TCP port for WiFi transport
+        :param transport:   String with transport backend: "usb", "tcp" (WiFi or Ethernet, "wifi" is the same) or "udp" (Ethernet)
+        :param host:        String with IP address or hostname for the TCP or UDP transport
+        :param port:        Integer with port for the TCP or UDP transport
         """
         self._logger = getLogger(__name__)
         self._timeout_default = timeout
@@ -76,10 +77,11 @@ class BasicAPI:
                 num_bytes_data=self._num_bytes_data,
                 timeout=self._timeout_default,
             )
-        elif transport == "wifi":
+        elif transport in ("tcp", "wifi", "udp"):
             if host == "":
-                raise ValueError("host must be set when using WiFi transport")
-            self._device = InterfaceWifi(
+                raise ValueError(f"host must be set when using the {transport} transport")
+            interface = InterfaceUdp if transport == "udp" else InterfaceTcp
+            self._device = interface(
                 host=host,
                 port=port,
                 num_bytes_head=self._num_bytes_head,
