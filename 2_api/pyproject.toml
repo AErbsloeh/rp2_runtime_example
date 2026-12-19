@@ -15,6 +15,9 @@ dependencies = [
 ]
 # dynamic = ["version"]
 
+[project.scripts]
+run_api = "run_api:main"  # dashboard of the device API in the browser (run_api.py)
+
 [dependency-groups]
 dev = [
   "coverage>=7.11.3",
@@ -57,7 +60,7 @@ exclude_lines = [
 ]
 
 [tool.hatch.build.targets.sdist]
-include = ["api", "twin", "examples"]
+include = ["api", "twin", "examples", "run_api.py", "run_api.html"]
 exclude = ["scripts", "test_data", "data", "docs", "**/*_test.py"]
 
 [tool.hatch.build.targets.wheel]
@@ -68,6 +71,8 @@ only-packages = true
 [tool.hatch.build.targets.wheel.force-include]
 "api/c_reader/daq_reader.c" = "api/c_reader/daq_reader.c"
 "api/c_reader/daq_reader.h" = "api/c_reader/daq_reader.h"
+"run_api.py" = "run_api.py"
+"run_api.html" = "run_api.html"
 
 [tool.hatch.version]
 source = "vcs"
@@ -93,6 +98,7 @@ testpaths = [
 [tool.ruff]
 include = [
   "pyproject.toml",
+  "run_api.py",
   "api/**/*.py",
   "twin/**/*.py",
 ]
