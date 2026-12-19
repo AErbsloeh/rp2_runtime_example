@@ -31,6 +31,7 @@ class DaqDataType(IntEnum):
     FEATURE = 0x03
     EVENT = 0x04
     CLASS = 0x05
+    SYSTEM = 0x06
 
 
 class CommandsFPGA(IntEnum):

@@ -71,7 +71,7 @@ void get_charac_daq(char* buffer, size_t length){
         return;
     }
     daq_data_t* data = daq_streams[sel_stream];
-    tmr_repeat_irq_t* timer = &tmr_daq0_hndl;
+    tmr_repeat_irq_t* timer = daq_stream_timers[sel_stream];
 
     uint16_t num_bytes_sample = daq_get_number_bytes_per_sample(data);
     uint16_t num_bytes_batch = daq_get_number_bytes_per_batch(data);
@@ -117,12 +117,15 @@ void toggle_led(void){
 void start_daq(void){
     daq_start_sampling(&tmr_daq0_hndl);
     set_system_state(STATE_DAQ);
+    irq_tmr_system(NULL);   // first packet of the system stream right at the start, then every second
+    daq_start_sampling(&tmr_system_hndl);
 }
 
 
 void stop_daq(void){
     set_system_state(STATE_IDLE);
     daq_stop_sampling(&tmr_daq0_hndl);
+    daq_stop_sampling(&tmr_system_hndl);
 }
 
 

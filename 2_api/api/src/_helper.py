@@ -40,7 +40,7 @@ class DataAcquisitionConfig:
         num_bytes_total:  Integer with total number of bytes for each transmission
         bytes_sample:     Integer with number of bytes for each sample
         is_signed:        Boolean if data sample is signed or unsigned
-        data_type:        Kind of the data as DaqDataType (SAMPLE, CONT_WINDOW, EVENT_WINDOW, FEATURE, EVENT or CLASS)
+        data_type:        Kind of the data as DaqDataType (SAMPLE, CONT_WINDOW, EVENT_WINDOW, FEATURE, EVENT, CLASS or SYSTEM)
     """
 
     send_batch: bool
