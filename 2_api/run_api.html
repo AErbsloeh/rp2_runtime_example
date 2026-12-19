@@ -1,0 +1,1141 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>RP2 Runtime – Device Dashboard</title>
+<style>
+  :root {
+    color-scheme: light;
+    --surface-0: #f4f4f2;
+    --surface-1: #ffffff;
+    --border: #e2e2de;
+    --grid: #ececea;
+    --text-primary: #191919;
+    --text-secondary: #666666;
+    --s1: #257de0;
+    --good: #0aac23;
+    --warning: #fbb315;
+    --critical: #dc3c3d;
+    --accent: #191919;
+    --accent-text: #ffffff;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      color-scheme: dark;
+      --surface-0: #111111;
+      --surface-1: #191919;
+      --border: #2e2e2e;
+      --grid: #262626;
+      --text-primary: #efefef;
+      --text-secondary: #9c9c9c;
+      --s1: #338ced;
+        --accent: #efefef;
+      --accent-text: #191919;
+    }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--surface-0); color: var(--text-primary); font-size: 14px; }
+  header { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 16px 24px; flex-wrap: wrap; }
+  h1 { font-size: 18px; font-weight: 600; margin: 0; }
+  h2 { font-size: 13px; font-weight: 600; margin: 0 0 12px; color: var(--text-secondary); text-transform: uppercase; letter-spacing: .04em; }
+  h3 { font-size: 13px; font-weight: 600; margin: 16px 0 8px; }
+  main { display: grid; grid-template-columns: 320px 1fr; gap: 16px; padding: 0 24px 24px; }
+  @media (max-width: 900px) { main { grid-template-columns: 1fr; } }
+  .card { background: var(--surface-1); border: 1px solid var(--border); border-radius: 10px; padding: 16px; min-width: 0; }
+  .stack { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
+  .chip { display: inline-flex; align-items: center; gap: 8px; padding: 6px 12px; border-radius: 999px; background: var(--surface-1); border: 1px solid var(--border); font-weight: 500; }
+  .dot { width: 10px; height: 10px; border-radius: 50%; background: var(--text-secondary); flex: none; }
+  .dot.good { background: var(--good); } .dot.warning { background: var(--warning); } .dot.critical { background: var(--critical); }
+  .dot.pulse { animation: pulse 1s ease-in-out infinite; }
+  @keyframes pulse { 50% { opacity: .35; } }
+  label { display: block; font-size: 12px; color: var(--text-secondary); margin: 10px 0 4px; }
+  input, select { width: 100%; padding: 8px 10px; border: 1px solid var(--border); border-radius: 6px; background: var(--surface-0);
+                  color: var(--text-primary); font: inherit; font-variant-numeric: tabular-nums; }
+  input:focus, select:focus { outline: 2px solid var(--s1); outline-offset: -1px; }
+  input.invalid, select.invalid { border-color: var(--critical); }
+  .field-error { color: var(--critical); font-size: 12px; margin-top: 3px; }
+  .field-error:empty { display: none; }
+  .hint { color: var(--text-secondary); font-size: 12px; margin-top: 4px; }
+  .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 0 10px; }
+  .buttons { display: flex; gap: 8px; margin-top: 16px; flex-wrap: wrap; }
+  .inline { display: flex; gap: 8px; align-items: stretch; }
+  .inline input { flex: 1; min-width: 0; }
+  button { flex: 1; padding: 9px 12px; border-radius: 6px; border: 1px solid var(--border); background: var(--surface-1); color: var(--text-primary);
+           font: inherit; font-weight: 600; cursor: pointer; white-space: nowrap; }
+  .inline button, button.small { flex: none; }
+  button.small { padding: 4px 10px; font-weight: 500; font-size: 12px; }
+  button.primary { background: var(--accent); color: var(--accent-text); border-color: var(--accent); }
+  button.danger { color: var(--critical); }
+  button:disabled { opacity: .45; cursor: default; }
+  .empty-list { color: var(--text-secondary); font-size: 13px; }
+  .tiles { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; }
+  @media (max-width: 1200px) { .tiles { grid-template-columns: repeat(2, 1fr); } }
+  .tile .k { font-size: 12px; color: var(--text-secondary); }
+  .tile .v { font-size: 24px; font-weight: 600; margin-top: 4px; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+  .tile .v.mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 17px; }
+  .tile .u { font-size: 13px; font-weight: 500; color: var(--text-secondary); margin-left: 4px; }
+  .tile .s { font-size: 12px; color: var(--text-secondary); margin-top: 4px; display: flex; gap: 6px; align-items: center; }
+  .chart-head { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; flex-wrap: wrap; }
+  table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; font-size: 13px; }
+  th, td { text-align: right; padding: 5px 8px; border-bottom: 1px solid var(--border); white-space: nowrap; }
+  th:first-child, td:first-child { text-align: left; }
+  th { color: var(--text-secondary); font-weight: 500; }
+  .table-wrap { overflow-x: auto; }
+  #info-streams td:nth-child(2) { text-align: left; } #info-streams ~ * , .table-wrap table thead th:nth-child(2) { text-align: left; }
+  .result { margin-top: 8px; font-size: 13px; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; display: flex; gap: 8px; align-items: center; }
+  .result:empty { display: none; }
+  .badge { display: inline-flex; width: 18px; height: 18px; border-radius: 50%; align-items: center; justify-content: center; font-size: 11px; font-weight: 700; color: #fff; flex: none; }
+  .badge.good { background: var(--good); } .badge.critical { background: var(--critical); } .badge.warning { background: var(--warning); color: #191919; }
+  .badge.neutral { background: var(--text-secondary); }
+  .log { list-style: none; margin: 0; padding: 0; max-height: 420px; overflow: auto; font-size: 13px; }
+  .log li { display: flex; gap: 8px; padding: 4px 0; border-bottom: 1px solid var(--border); align-items: baseline; font-size: 12px; }
+  .log li .dot { width: 8px; height: 8px; transform: translateY(-1px); }
+  .log li span:last-child { overflow-wrap: anywhere; }
+  .log .time { color: var(--text-secondary); font-variant-numeric: tabular-nums; flex: none; }
+  .hidden { display: none !important; }
+  .daq-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 0 12px; }
+  @media (max-width: 700px) { .daq-grid { grid-template-columns: 1fr; } }
+  .daq-grid label { margin-top: 0; }
+  .options { display: flex; flex-wrap: wrap; gap: 8px 20px; margin-top: 12px; }
+  .options label { display: inline-flex; align-items: center; gap: 6px; margin: 0; font-size: 13px; color: var(--text-primary); cursor: pointer; }
+  .options input { width: auto; margin: 0; }
+  .daq-bar { display: flex; align-items: center; gap: 16px; margin-top: 16px; flex-wrap: wrap; }
+  .daq-bar button { flex: none; min-width: 160px; }
+  .daq-state { display: inline-flex; align-items: center; gap: 8px; font-variant-numeric: tabular-nums; }
+  .banner { background: var(--surface-1); border: 1px solid var(--warning); border-radius: 8px; padding: 8px 12px; font-size: 13px; display: flex; gap: 8px; align-items: center; }
+  .tabs { display: flex; flex-direction: column; gap: 2px; padding: 8px; }
+  .tabs button { flex: none; border: none; border-radius: 6px; background: transparent; padding: 9px 12px; text-align: left;
+                 color: var(--text-secondary); font-weight: 600; display: flex; align-items: center; justify-content: space-between; }
+  .tabs button:hover { background: var(--surface-0); color: var(--text-primary); }
+  .tabs button.active { color: var(--text-primary); background: var(--surface-0); box-shadow: inset 3px 0 0 var(--s1); }
+  @media (max-width: 900px) { .tabs { flex-direction: row; flex-wrap: wrap; } }
+  .tabs button .tab-dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: var(--good); margin-left: 8px; animation: pulse 1s ease-in-out infinite; }
+  .panel { display: flex; flex-direction: column; gap: 16px; }
+  .cols3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 0 12px; }
+  .cols5 { display: grid; grid-template-columns: repeat(5, 1fr); gap: 0 12px; }
+  @media (max-width: 1100px) { .cols3, .cols5 { grid-template-columns: 1fr 1fr; } }
+  table.edit td { padding: 4px 4px; text-align: left; }
+  table.edit th { text-align: left; padding: 4px; }
+  table.edit input, table.edit select { padding: 5px 7px; }
+  table.edit input[type="number"] { width: 72px; }
+  table.edit input[type="color"] { width: 44px; height: 30px; padding: 2px; }
+  table.edit td.num { width: 1%; }
+  .grid-preview { display: grid; gap: 8px; margin-top: 12px; }
+  .cell { border: 1px dashed var(--border); border-radius: 8px; padding: 8px; min-height: 76px; display: flex; flex-direction: column; gap: 6px; }
+  .cell.used { border-style: solid; }
+  .cell .pos { font-size: 11px; color: var(--text-secondary); }
+  .cell input { padding: 5px 7px; }
+  .cell .chips { display: flex; flex-wrap: wrap; gap: 4px; }
+  .cell .cchip { display: inline-flex; align-items: center; gap: 5px; font-size: 12px; border: 1px solid var(--border); border-radius: 999px; padding: 1px 8px; }
+  .cell .cchip i { width: 9px; height: 9px; border-radius: 50%; display: inline-block; }
+  .warn-text { color: var(--critical); font-size: 12px; }
+  .progress { height: 8px; border-radius: 4px; background: var(--grid); overflow: hidden; margin-top: 8px; }
+  .progress > div { height: 100%; background: var(--s1); width: 0; transition: width .3s; }
+  .kv { display: grid; grid-template-columns: auto 1fr; gap: 4px 16px; font-size: 13px; font-variant-numeric: tabular-nums; margin-top: 8px; }
+  .kv dt { color: var(--text-secondary); } .kv dd { margin: 0; }
+  .pipeline { list-style: none; margin: 8px 0 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+  .pipeline li { display: flex; gap: 8px; align-items: center; border: 1px solid var(--border); border-radius: 8px; padding: 6px 8px; }
+  .pipeline .grow { flex: 1; min-width: 0; }
+  .pipeline .fname { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 13px; }
+  .pipeline .fdoc { font-size: 12px; color: var(--text-secondary); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .mode-switch { display: flex; gap: 8px; }
+  .mode-switch label { flex: 1; margin: 0; display: flex; gap: 8px; align-items: flex-start; border: 1px solid var(--border); border-radius: 8px; padding: 10px; cursor: pointer; color: var(--text-primary); font-size: 13px; }
+  .mode-switch label:has(input:checked) { border-color: var(--s1); outline: 1px solid var(--s1); }
+  .mode-switch input { width: auto; margin: 2px 0 0; }
+  .mode-switch small { display: block; color: var(--text-secondary); font-size: 12px; margin-top: 2px; }
+  .status-list { display: flex; flex-direction: column; gap: 6px; }
+  .status-list > div { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
+  .status-list .k { font-size: 12px; color: var(--text-secondary); }
+  .status-list .v { font-size: 18px; font-weight: 600; font-variant-numeric: tabular-nums; }
+  table.edit.streams td { text-align: right; } table.edit.streams td:nth-child(1), table.edit.streams td:nth-child(2) { text-align: left; }
+  table.edit.streams th { text-align: right; } table.edit.streams th:nth-child(1), table.edit.streams th:nth-child(2) { text-align: left; }
+  table.edit.streams input { width: 140px; }
+  .metric { font-size: 22px; font-weight: 600; font-variant-numeric: tabular-nums; }
+</style>
+</head>
+<body>
+<header>
+  <h1>RP2 Runtime – Device Dashboard</h1>
+  <span class="chip" id="status-chip"><span class="dot" id="status-dot"></span><span id="status-text">Not connected</span></span>
+</header>
+
+<main>
+  <!-- ======================== left column: tabs and control -->
+  <div class="stack">
+    <nav class="card tabs" role="tablist" aria-orientation="vertical">
+      <button type="button" role="tab" data-tab="settings">Settings</button>
+      <button type="button" role="tab" data-tab="device">Device info</button>
+      <button type="button" role="tab" data-tab="layout">DAQ</button>
+      <button type="button" role="tab" data-tab="twin">DAQ twin</button>
+      <button type="button" role="tab" data-tab="fpga">FPGA</button>
+    </nav>
+
+    <section class="card">
+      <div class="chart-head"><h2>Status</h2><span class="hint" id="state-time" style="margin:0"></span></div>
+      <div class="status-list">
+        <div><span class="k">State</span><span class="v" id="t-system">–</span></div>
+        <div><span class="k">Temperature</span><span class="v"><span id="t-temp">–</span> °C</span></div>
+        <div><span class="k">Runtime since reset</span><span class="v" id="t-runtime">–</span></div>
+      </div>
+    </section>
+    <section class="card">
+      <h2>Control</h2>
+      <div class="buttons" style="margin-top:0">
+        <button type="button" data-action="led_on" class="needs-idle">LED on</button>
+        <button type="button" data-action="led_off" class="needs-idle">LED off</button>
+        <button type="button" data-action="led_toggle" class="needs-idle">Toggle LED</button>
+      </div>
+      <div class="buttons">
+        <button type="button" data-action="reset" class="needs-idle danger">Reset</button>
+      </div>
+
+      <h3>Echo</h3>
+      <div class="inline">
+        <input id="echo-input" value="hello" autocomplete="off" aria-label="Text or number for the echo">
+        <button type="button" id="btn-echo" class="needs-idle">Send</button>
+      </div>
+      <div class="hint">An integer is sent as value (echo_value, 24 bit), everything else as text (echo).</div>
+      <div class="result" id="echo-result"></div>
+    </section>
+    <section class="card">
+      <h2>Log</h2>
+      <ul class="log" id="log"></ul>
+    </section>
+  </div>
+
+  <!-- ======================== right column: tabs -->
+  <div class="stack">
+    <div class="banner hidden" id="lost-banner"><span class="badge warning">!</span><span id="lost-text">No answer from the device.</span></div>
+
+
+    <!-- ===== tab: settings -->
+    <div class="panel hidden" data-panel="settings">
+      <section class="card">
+        <h2>Settings</h2>
+        <label for="profile-select" style="margin-top:0">Load profile</label>
+        <div class="inline">
+          <select id="profile-select"><option value="">– select profile –</option></select>
+          <button type="button" id="btn-load">Load</button>
+        </div>
+        <div class="hint">Loads the settings of the profile into the form, then connect with "Connect".</div>
+        <form id="form" novalidate>
+          <label for="name">Name (of the profile)</label>
+          <input id="name" name="name" placeholder="e.g. KB2040 lab" autocomplete="off">
+          <div class="field-error" data-for="name"></div>
+
+          <label for="transport">Connection</label>
+          <select id="transport" name="transport">
+            <option value="usb">USB (serial)</option>
+            <option value="tcp">TCP (WiFi or Ethernet)</option>
+            <option value="udp">UDP (Ethernet)</option>
+          </select>
+          <div class="field-error" data-for="transport"></div>
+
+          <div id="usb-fields">
+            <label for="com_name">Serial port</label>
+            <div class="inline">
+              <select id="com_name" name="com_name"></select>
+              <button type="button" id="btn-scan" title="Search the USB ports again">Search</button>
+            </div>
+            <div class="field-error" data-for="com_name"></div>
+          </div>
+
+          <div id="net-fields" class="hidden">
+            <div class="grid2">
+              <div>
+                <label for="host">IP address / host</label>
+                <input id="host" name="host" value="192.168.1.50" autocomplete="off" spellcheck="false">
+              </div>
+              <div>
+                <label for="port">Port</label>
+                <input id="port" name="port" value="4242" inputmode="numeric" autocomplete="off">
+              </div>
+            </div>
+            <div class="field-error" data-for="host"></div>
+            <div class="field-error" data-for="port"></div>
+          </div>
+
+          <label for="timeout">Timeout [s]</label>
+          <input id="timeout" name="timeout" value="0.1" inputmode="decimal" autocomplete="off">
+          <div class="field-error" data-for="timeout"></div>
+
+
+          <div class="buttons">
+            <button type="submit" class="primary" id="btn-connect">Connect</button>
+          </div>
+          <div class="buttons">
+            <button type="button" id="btn-save">Save as profile</button>
+            <button type="button" id="btn-delete" class="danger" disabled>Delete profile</button>
+          </div>
+        </form>
+      </section>
+    </div>
+
+    <!-- ===== tab: device -->
+    <div class="panel" data-panel="device">
+      <section class="card">
+        <div class="chart-head"><h2>System state</h2><div class="inline" style="align-items:center"><button type="button" data-action="refresh" class="small needs-idle" title="Reads the system state and the DAQ streams again from the device (e.g. after a new firmware)">Refresh</button></div></div>
+        <div class="tiles">
+          <div class="tile"><div class="k">State</div><div class="v" id="d-system">–</div></div>
+          <div class="tile"><div class="k">Temperature</div><div class="v"><span id="d-temp">–</span><span class="u">°C</span></div></div>
+          <div class="tile"><div class="k">Runtime since reset</div><div class="v" id="d-runtime">–</div></div>
+          <div class="tile"><div class="k">System clock</div><div class="v"><span id="t-clock">–</span><span class="u">MHz</span></div></div>
+          <div class="tile"><div class="k">Firmware</div><div class="v" id="t-firmware">–</div></div>
+          <div class="tile"><div class="k">Firmware hash</div><div class="v mono" id="t-hash">–</div><div class="s" id="t-hash-match"></div></div>
+          <div class="tile"><div class="k">Board ID</div><div class="v mono" id="t-board">–</div><div class="s"><button class="small hidden" id="btn-copy-id" type="button">Copy</button></div></div>
+          <div class="tile"><div class="k">Active pins</div><div class="v" id="t-pins">–</div></div>
+        </div>
+      </section>
+
+      <section class="card">
+        <h2>DAQ streams</h2>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>#</th><th>LSL name</th><th>Head</th><th>Type</th><th>Channels</th><th>Samples</th><th>Bytes</th><th>Mode</th><th>Rate</th><th>Packet</th><th>CRC</th></tr></thead>
+            <tbody id="info-streams"><tr><td colspan="11" class="empty-list">Not connected</td></tr></tbody>
+          </table>
+        </div>
+        <div class="kv" id="info-processing"></div>
+        <div class="hint">Bytes: per value (s = signed). Packet: bytes of one DAQ packet. LSL names are set in the tab DAQ.</div>
+      </section>
+
+    </div>
+
+    <!-- ===== tab: DAQ (start/stop, streams and plot layout) -->
+    <div class="panel hidden" data-panel="layout">
+      <section class="card">
+        <div class="chart-head"><h2>Data acquisition (DAQ)</h2><span class="hint">start_daq() with LSL and plot windows</span></div>
+        <div class="cols3">
+          <div><label for="daq-rate" style="margin-top:0">Sampling rate [Hz]</label><input id="daq-rate" value="1000" inputmode="decimal"></div>
+          <div><label for="daq-window" style="margin-top:0">Plot window [s]</label><input id="daq-window" value="30" inputmode="decimal"></div>
+          <div><label for="daq-folder" style="margin-top:0">Folder of the recording</label><input id="daq-folder" value="runs" spellcheck="false"></div>
+        </div>
+        <div class="options" id="daq-options">
+          <label><input type="checkbox" id="daq-plot" checked> Live plot (own windows)</label>
+          <label><input type="checkbox" id="daq-record" checked> Recording (HDF5)</label>
+          <label><input type="checkbox" id="daq-process" checked> Processing (stream "filt")</label>
+          <label><input type="checkbox" id="daq-c-reader"> C reader</label>
+        </div>
+        <div class="field-error" id="daq-error"></div>
+        <div class="daq-bar">
+          <button type="button" id="btn-daq" class="primary" disabled>Start DAQ</button>
+          <span class="daq-state" id="daq-state"><span class="dot"></span><span>Not connected</span></span>
+        </div>
+        <div class="hint">The DAQ runs in its own Python process. The dashboard releases the connection meanwhile and connects again after the stop. Closing the plot windows stops the DAQ too. The plots use the layout below.</div>
+      </section>
+
+      <section class="card">
+        <div class="chart-head"><h2>DAQ streams</h2><span class="hint" id="layout-file"></span></div>
+        <div class="table-wrap">
+          <table class="edit streams">
+            <thead><tr><th>#</th><th>LSL name</th><th>Head</th><th>Type</th><th>Channels</th><th>Samples</th><th>Bytes</th><th>Mode</th><th>Rate</th></tr></thead>
+            <tbody id="stream-names"></tbody>
+          </table>
+        </div>
+        <div class="hint">LSL name: argument stream_names of start_daq, saved with the layout; empty fields keep the default names (data0, data1, …, system). The stream "filt" is the processed stream of the first stream (option Processing), "util" the utilization. Bytes: per value (s = signed).</div>
+      </section>
+
+      <section class="card">
+        <div class="chart-head">
+          <h2>Plot grid</h2>
+          <div class="inline" style="align-items:center">
+            <span class="hint" style="margin:0">Rows</span><input type="number" id="grid-rows" min="1" max="8" value="2" style="width:64px">
+            <span class="hint" style="margin:0">Columns</span><input type="number" id="grid-cols" min="1" max="8" value="2" style="width:64px">
+          </div>
+        </div>
+        <div class="grid-preview" id="grid-preview"></div>
+        <div class="hint">Each field is one plot window, an empty title leaves the place free. The chips show the channels of the plot.</div>
+      </section>
+
+      <section class="card">
+        <div class="chart-head"><h2>Channels</h2><button type="button" class="small" id="btn-add-channel">+ Add channel</button></div>
+        <div class="table-wrap">
+          <table class="edit">
+            <thead><tr><th>Stream</th><th>Channel</th><th>Name</th><th>Unit</th><th>Colour</th><th>Plot</th><th></th></tr></thead>
+            <tbody id="channel-rows"></tbody>
+          </table>
+        </div>
+        <div class="field-error" id="layout-error"></div>
+        <div class="buttons">
+          <button type="button" class="primary" id="btn-layout-save">Save layout</button>
+          <button type="button" id="btn-layout-reload">Reload</button>
+          <button type="button" id="btn-layout-default">Default layout</button>
+        </div>
+        <div class="result" id="layout-result"></div>
+      </section>
+    </div>
+
+    <!-- ===== tab: DAQ twin -->
+    <div class="panel hidden" data-panel="twin">
+      <section class="card">
+        <h2>Digital twin</h2>
+        <div class="mode-switch">
+          <label><input type="radio" name="twin-mode" value="loopback" checked><span>Loopback test with the device<small>Test signal → device (process_data) → twin → error monitor</small></span></label>
+          <label><input type="radio" name="twin-mode" value="stream"><span>Twin on an LSL stream<small>e.g. data0 of the running DAQ, no connection to the device needed</small></span></label>
+        </div>
+
+        <h3>Pipeline</h3>
+        <div class="inline">
+          <select id="twin-func"></select>
+          <button type="button" id="btn-twin-add">Add</button>
+        </div>
+        <ol class="pipeline" id="twin-pipeline"></ol>
+        <div class="hint" id="twin-funcs-hint"></div>
+
+        <div id="twin-loopback">
+          <h3>Test signal</h3>
+          <div class="hint" style="margin-top:0">offset + A1 · sin(2π f1 t) + A2 · sin(2π f2 t), as values for the device (e.g. DAC codes)</div>
+          <div class="cols5">
+            <div><label for="sig-offset">Offset</label><input id="sig-offset" value="36768" inputmode="decimal"></div>
+            <div><label for="sig-amp1">A1</label><input id="sig-amp1" value="10000" inputmode="decimal"></div>
+            <div><label for="sig-freq1">f1 [Hz]</label><input id="sig-freq1" value="5" inputmode="decimal"></div>
+            <div><label for="sig-amp2">A2</label><input id="sig-amp2" value="2000" inputmode="decimal"></div>
+            <div><label for="sig-freq2">f2 [Hz]</label><input id="sig-freq2" value="100" inputmode="decimal"></div>
+          </div>
+          <div class="cols3">
+            <div><label for="twin-rate">Sampling rate [Hz]</label><input id="twin-rate" value="500" inputmode="decimal"></div>
+            <div><label for="twin-block">Block of the loopback [samples]</label><input id="twin-block" value="64" inputmode="numeric"></div>
+            <div style="display:flex;align-items:flex-end"><div class="options" style="margin:0 0 8px"><label><input type="checkbox" id="twin-realtime"> Real time</label></div></div>
+          </div>
+          <div class="hint" id="twin-proc-layout"></div>
+        </div>
+
+        <div id="twin-stream" class="hidden">
+          <label for="twin-source">Source stream (LSL)</label>
+          <input id="twin-source" value="data0" list="twin-source-list" spellcheck="false">
+          <datalist id="twin-source-list"></datalist>
+        </div>
+
+        <div class="cols3">
+          <div><label for="twin-chunk">Chunk of the twin [samples]</label><input id="twin-chunk" value="16" inputmode="numeric"></div>
+          <div><label for="twin-window">Plot window [s]</label><input id="twin-window" value="10" inputmode="decimal"></div>
+          <div style="display:flex;align-items:flex-end"><div class="options" style="margin:0 0 8px">
+            <label><input type="checkbox" id="twin-plot" checked> Live plot</label>
+            <label><input type="checkbox" id="twin-record"> Recording</label>
+          </div></div>
+        </div>
+        <div class="field-error" id="twin-error"></div>
+        <div class="daq-bar">
+          <button type="button" id="btn-twin" class="primary">Start twin</button>
+          <span class="daq-state" id="twin-state"><span class="dot"></span><span>stopped</span></span>
+        </div>
+        <div class="hint">The twin runs in its own Python process (package twin). The functions come from examples/twin_config.py, the last one needs a return annotation (e.g. -&gt; np.ndarray[np.int32]). In the loopback test the dashboard releases the connection to the device.</div>
+      </section>
+
+      <section class="card">
+        <h2>Comparison device ↔ twin</h2>
+        <div class="kv">
+          <dt>Mean absolute error (MAE)</dt><dd class="metric" id="twin-mae">–</dd>
+        </div>
+        <div class="hint">Running MAE of the ErrorMonitor (device minus twin), only in the loopback test.</div>
+      </section>
+    </div>
+
+    <!-- ===== tab: FPGA -->
+    <div class="panel hidden" data-panel="fpga">
+      <section class="card">
+        <div class="chart-head"><h2>Bitstream</h2><button type="button" class="small" id="btn-fpga-files">Refresh</button></div>
+        <label for="fpga-file" style="margin-top:0">File</label>
+        <select id="fpga-file"></select>
+        <div class="hint" id="fpga-files-hint"></div>
+        <label for="fpga-upload">Upload a bitstream (*.bit, *.bin)</label>
+        <input type="file" id="fpga-upload" accept=".bit,.bin">
+        <div class="cols3">
+          <div><label for="fpga-vendor">Vendor</label>
+            <select id="fpga-vendor"><option value="amd">AMD (Vivado *.bit / *.bin)</option><option value="lattice">Lattice (*.bin)</option><option value="ccgm">Cologne Chip GateMate (*.bit)</option></select></div>
+          <div><label for="fpga-start-page">Start page</label><input id="fpga-start-page" value="0" inputmode="numeric"></div>
+        </div>
+        <div class="options">
+          <label><input type="checkbox" id="fpga-erase"> Erase the whole flash before</label>
+          <label><input type="checkbox" id="fpga-verify" checked> Check after writing</label>
+          <label><input type="checkbox" id="fpga-start" checked> Start the FPGA after flashing</label>
+        </div>
+        <div class="field-error" id="fpga-error"></div>
+        <div class="buttons">
+          <button type="button" class="primary needs-fpga" id="btn-fpga-flash">Flash bitstream</button>
+          <button type="button" class="needs-fpga" data-fpga="check">Check flash</button>
+        </div>
+        <div class="buttons">
+          <button type="button" class="needs-fpga" data-fpga="info">Read flash info</button>
+          <button type="button" class="needs-fpga" data-fpga="start">Start FPGA</button>
+          <button type="button" class="needs-fpga" data-fpga="power_off">Switch off FPGA</button>
+        </div>
+        <div class="hint">Needs a firmware with FPGA support (ADD_FPGA_SUPPORT). Each action opens FlashFPGA, which switches the FPGA off and into program mode first. A running FPGA job cannot be stopped.</div>
+      </section>
+
+      <section class="card">
+        <div class="chart-head"><h2>FPGA job</h2><span class="hint" id="fpga-job-time"></span></div>
+        <div class="daq-state" id="fpga-state"><span class="dot"></span><span>No job yet</span></div>
+        <div class="progress"><div id="fpga-progress"></div></div>
+        <div class="hint" id="fpga-progress-text"></div>
+        <dl class="kv" id="fpga-info"></dl>
+      </section>
+    </div>
+
+  </div>
+</main>
+
+<script>
+"use strict";
+const $ = (id) => document.getElementById(id);
+const fmt = (v, d = 1) => Number(v).toLocaleString("en-GB", { minimumFractionDigits: d, maximumFractionDigits: d });
+
+let status = null;
+let devices = { usb: [], profiles: [] };
+
+// ---------------------------------------------------------------- requests
+async function post(path, body = {}) {
+  const res = await fetch(path, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) { const e = new Error(data.error || "Error " + res.status); e.fields = data.errors; throw e; }
+  return data;
+}
+async function get(path) {
+  const res = await fetch(path, { cache: "no-store" });
+  if (!res.ok) throw new Error("Error " + res.status);
+  return res.json();
+}
+
+// ---------------------------------------------------------------- devices and form
+function formData() {
+  const f = $("form");
+  return { name: f.name.value.trim(), transport: f.transport.value, com_name: f.com_name.value,
+           host: f.host.value.trim(), port: f.port.value.trim(), timeout: f.timeout.value.trim() };
+}
+function fillForm(s) {
+  const f = $("form");
+  f.name.value = s.name || "";
+  f.transport.value = s.transport || "usb";
+  if (s.com_name) ensurePortOption(s.com_name);
+  f.com_name.value = s.com_name || "AUTOCOM";
+  if (s.host !== undefined) f.host.value = s.host;
+  if (s.port !== undefined) f.port.value = s.port;
+  f.timeout.value = s.timeout ?? 0.1;
+  updateTransportFields();
+  clearErrors();
+}
+function ensurePortOption(port) {
+  const sel = $("com_name");
+  if (![...sel.options].some((o) => o.value === port)) sel.add(new Option(port + " (not found)", port));
+}
+function updateTransportFields() {
+  const usb = $("transport").value === "usb";
+  $("usb-fields").classList.toggle("hidden", !usb);
+  $("net-fields").classList.toggle("hidden", usb);
+}
+function clearErrors() {
+  document.querySelectorAll(".field-error").forEach((e) => (e.textContent = ""));
+  document.querySelectorAll(".invalid").forEach((e) => e.classList.remove("invalid"));
+}
+function showErrors(fields) {
+  clearErrors();
+  for (const [key, text] of Object.entries(fields || {})) {
+    const el = document.querySelector(`.field-error[data-for="${key}"]`);
+    if (el) el.textContent = text;
+    $(key)?.classList.add("invalid");
+  }
+}
+
+function renderDevices() {
+  const sel = $("com_name"), current = sel.value;
+  sel.replaceChildren(new Option("Automatic (first RP2 device)", "AUTOCOM"));
+  for (const d of devices.usb) sel.add(new Option(d.port + (d.is_rp2 ? " – RP2" : d.description ? " – " + d.description : ""), d.port));
+  sel.value = [...sel.options].some((o) => o.value === current) ? current : "AUTOCOM";
+  const psel = $("profile-select"), pcur = psel.value;
+  psel.replaceChildren(new Option(devices.profiles.length ? "– select profile –" : "– no profiles saved –", ""));
+  for (const p of devices.profiles) {
+    const target = p.transport === "usb" ? "USB" : `${p.transport.toUpperCase()} ${p.host}:${p.port}`;
+    psel.add(new Option(`${p.name} (${target})`, p.name));
+  }
+  psel.value = devices.profiles.some((p) => p.name === pcur) ? pcur : "";
+  updateProfileButtons();
+}
+function updateProfileButtons() {
+  const locked = status && status.connected;
+  $("btn-load").disabled = locked || !$("profile-select").value;
+  $("btn-delete").disabled = !$("profile-select").value;
+}
+
+async function scan() {
+  try { devices = await get("/api/devices"); renderDevices(); } catch (e) { console.error(e); }
+}
+
+$("transport").onchange = updateTransportFields;
+$("btn-scan").onclick = scan;
+$("form").onsubmit = async (ev) => {
+  ev.preventDefault();
+  const btn = $("btn-connect");
+  const connected = status && status.connected;
+  if (connected && status.busy && !confirm("A job is running (DAQ, twin or FPGA). Stop it and disconnect?")) return;
+  btn.disabled = true; btn.textContent = connected ? "Disconnecting …" : "Connecting …";
+  try {
+    clearErrors();
+    if (connected) await post("/api/disconnect");
+    else { await post("/api/connect", formData()); showTab("device"); }
+  } catch (e) { if (e.fields) showErrors(e.fields); }
+  finally { await refreshStatus(); }
+};
+$("profile-select").onchange = updateProfileButtons;
+$("btn-load").onclick = () => {
+  const p = devices.profiles.find((x) => x.name === $("profile-select").value);
+  if (p) fillForm(p);
+};
+$("btn-save").onclick = async () => {
+  try {
+    const r = await post("/api/profiles/save", formData());
+    devices.profiles = r.profiles; renderDevices(); $("profile-select").value = formData().name; updateProfileButtons(); clearErrors();
+  } catch (e) { if (e.fields) showErrors(e.fields); }
+  refreshStatus();
+};
+$("btn-delete").onclick = async () => {
+  const name = $("profile-select").value;
+  if (!name || !confirm(`Delete profile "${name}"?`)) return;
+  try { const r = await post("/api/profiles/delete", { name }); devices.profiles = r.profiles; renderDevices(); } catch (e) {}
+  refreshStatus();
+};
+
+// ---------------------------------------------------------------- actions
+document.querySelectorAll("[data-action]").forEach((b) => (b.onclick = async () => {
+  if (b.dataset.action === "reset" && !confirm("Restart the firmware?")) return;
+  b.disabled = true;
+  try { await post("/api/action", { name: b.dataset.action }); } catch (e) {}
+  b.disabled = false; refreshStatus();
+}));
+
+function showResult(el, ok, text) {
+  el.replaceChildren();
+  const badge = document.createElement("span");
+  badge.className = "badge " + (ok === null ? "neutral" : ok ? "good" : "critical");
+  badge.textContent = ok === null ? "i" : ok ? "✓" : "✕";
+  const span = document.createElement("span"); span.textContent = text;
+  el.append(badge, span);
+}
+$("btn-echo").onclick = async () => {
+  const raw = $("echo-input").value;
+  const isNumber = /^\s*-?\d+\s*$/.test(raw);
+  try {
+    const r = await post("/api/echo", isNumber ? { value: parseInt(raw, 10) } : { text: raw });
+    showResult($("echo-result"), r.ok, (isNumber ? `Value ${r.answer}` : `Answer "${r.answer}"`) + ` in ${fmt(r.ms, 1)} ms`);
+  } catch (e) { showResult($("echo-result"), false, e.message); }
+  refreshStatus();
+};
+$("echo-input").onkeydown = (e) => { if (e.key === "Enter" && !$("btn-echo").disabled) $("btn-echo").click(); };
+
+// ---------------------------------------------------------------- status
+function formatRuntime(sec) {
+  if (sec < 60) return fmt(sec, 1) + " s";
+  const h = Math.floor(sec / 3600), m = Math.floor((sec % 3600) / 60), s = Math.floor(sec % 60);
+  return h ? `${h} h ${String(m).padStart(2, "0")} min` : `${m} min ${String(s).padStart(2, "0")} s`;
+}
+function setChip(cls, text, pulse = false) {
+  $("status-dot").className = "dot " + cls + (pulse ? " pulse" : "");
+  $("status-text").textContent = text;
+}
+
+function renderStatus() {
+  const s = status;
+  if (!s) return;
+  const conn = s.connected;
+  if (!conn) setChip("", "Not connected");
+  else if (s.lost) setChip("critical", "No answer · " + s.target);
+  else if (s.daq_running) setChip("good", "DAQ running · " + s.target, true);
+  else if (s.busy) setChip("good", `${{ fpga: "FPGA job", twin: "Twin" }[s.busy] || s.busy} running · ` + s.target, true);
+  else setChip("good", "Connected · " + s.target);
+
+  const btn = $("btn-connect");
+  btn.disabled = false;
+  btn.textContent = conn ? "Disconnect" : "Connect";
+  btn.classList.toggle("primary", !conn);
+  // while connected the form shows the settings of the connection, they are changed after disconnecting
+  document.querySelectorAll("#form input, #form select, #btn-scan").forEach((e) => (e.disabled = conn));
+  updateProfileButtons();
+  document.querySelectorAll(".needs-idle").forEach((b) => (b.disabled = !conn || !!s.busy));
+  renderDaq(s);
+  $("lost-banner").classList.toggle("hidden", !(conn && (s.lost || s.state_error)));
+  $("lost-text").textContent = s.lost ? "No answer from the device: check the connection, firmware or settings (reset or connect again)." : s.state_error;
+
+  const st = conn ? s.state : null;
+  $("t-system").textContent = $("d-system").textContent = st ? st.system : "–";
+  $("t-temp").textContent = $("d-temp").textContent = st ? fmt(st.temp, 1) : "–";
+  $("t-clock").textContent = st ? fmt(st.clock_khz / 1000, 0) : "–";
+  $("t-runtime").textContent = $("d-runtime").textContent = st ? formatRuntime(st.runtime) : "–";
+  $("t-firmware").textContent = st ? st.firmware : "–";
+  $("t-hash").textContent = st ? st.firmware_hash : "–";
+  $("t-board").textContent = st ? st.board_id.match(/.{1,4}/g).join(" ") : "–";
+  $("btn-copy-id").classList.toggle("hidden", !st);
+  $("t-pins").textContent = st ? (st.pins === "NONE" ? "none" : st.pins.split("+").join(", ")) : "–";
+  const when = st ? new Date(st.time * 1000).toLocaleTimeString("en-GB") : "";
+  $("state-time").textContent = !st ? "" : s.daq_running ? (st.source === "lsl" ? `LSL, ${when}` : "waiting for LSL") : when;
+  $("state-time").title = s.daq_running ? "While the DAQ runs, the state comes from the system stream of the DAQ" : "Time of the last read";
+
+  const match = $("t-hash-match"); match.replaceChildren();
+  if (st) {
+    const ok = s.build_match && s.build_match.length > 0;
+    const badge = document.createElement("span");
+    badge.className = "badge " + (ok ? "good" : s.builds.length ? "warning" : "neutral");
+    badge.textContent = ok ? "✓" : s.builds.length ? "!" : "i";
+    const text = document.createElement("span");
+    text.textContent = ok ? "matches " + s.build_match.join(", ")
+      : s.builds.length ? "differs from " + s.builds.map((b) => `${b.folder} (${b.hash})`).join(", ") : "no build found in 0_firmware";
+    match.append(badge, text);
+  }
+
+  renderDeviceStreams(conn ? s.daq_info : null, conn);
+  renderTwin(s);
+  renderFpga(s);
+  markTab("layout", s.daq_running);
+  const infoKey = JSON.stringify(conn ? s.daq_info : null);
+  if (layout && infoKey !== lastInfoKey) renderLayout();
+  lastInfoKey = infoKey;
+  renderLog(s.log);
+}
+let lastInfoKey = "";
+
+function renderDeviceStreams(info, conn) {
+  const body = $("info-streams");
+  const key = JSON.stringify([info, layout && layout.stream_names, conn]);
+  if (body.dataset.key === key) return;
+  body.dataset.key = key; body.replaceChildren();
+  const row = (cells) => { const tr = document.createElement("tr"); for (const c of cells) { const td = document.createElement("td"); td.textContent = c; tr.append(td); } return tr; };
+  if (!info || !info.streams.length) {
+    const tr = row([conn ? "No DAQ streams reported" : "Not connected"]); tr.firstChild.colSpan = 11; tr.firstChild.className = "empty-list"; body.append(tr);
+  } else {
+    const names = layout ? currentStreamNames() : info.streams.map(defaultStreamName);
+    for (const d of info.streams)
+      body.append(row([d.index, names[d.index] || defaultStreamName(d), d.head, d.type, d.channels, d.samples, d.bytes_sample + (d.signed ? " s" : ""),
+        d.batch ? "Block" : "Single sample", fmt(d.rate, d.rate < 10 ? 2 : 0) + " Hz", d.packet_bytes + " bytes", d.crc ? "yes" : "no"]));
+  }
+  const dl = $("info-processing"); dl.replaceChildren();
+  const p = info && info.processing;
+  if (p) {
+    for (const [k, v] of [["Processing input", `${p.in[0]} channels × ${p.in[1]} samples × ${p.in[2]} bytes`],
+                          ["Processing output", `${p.out[0]} channels × ${p.out[1]} samples × ${p.out[2]} bytes`]]) {
+      const dt = document.createElement("dt"); dt.textContent = k; const dd = document.createElement("dd"); dd.textContent = v; dl.append(dt, dd);
+    }
+  }
+}
+
+function renderLog(entries) {
+  const ul = $("log");
+  const key = entries.map((e) => e.time).join();
+  if (ul.dataset.key === key) return;
+  ul.dataset.key = key; ul.replaceChildren();
+  for (const e of [...entries].reverse()) {
+    const li = document.createElement("li");
+    const t = document.createElement("span"); t.className = "time"; t.textContent = new Date(e.time * 1000).toLocaleTimeString("en-GB");
+    const d = document.createElement("span"); d.className = "dot " + (e.level === "info" ? "" : e.level);
+    const x = document.createElement("span"); x.textContent = e.text;
+    li.append(t, d, x); ul.append(li);
+  }
+}
+
+$("btn-copy-id").onclick = () => { if (status?.state) navigator.clipboard?.writeText(status.state.board_id); };
+
+async function refreshStatus() {
+  try { status = await get("/api/status"); renderStatus(); }
+  catch (e) { setChip("critical", "Dashboard server not reachable"); }
+}
+
+// ---------------------------------------------------------------- DAQ
+function daqOptions() {
+  return { rate: Number($("daq-rate").value), window: Number($("daq-window").value), folder: $("daq-folder").value.trim(),
+           plot: $("daq-plot").checked, record: $("daq-record").checked, process: $("daq-process").checked,
+           c_reader: $("daq-c-reader").checked };
+}
+function renderDaq(s) {
+  const btn = $("btn-daq"), running = s.connected && s.daq_running;
+  btn.disabled = !s.connected || (s.lost && !running) || (!!s.busy && !running);
+  btn.textContent = running ? "Stop DAQ" : "Start DAQ";
+  btn.classList.toggle("primary", !running);
+  btn.classList.toggle("danger", running);
+  document.querySelectorAll("#daq-rate, #daq-window, #daq-folder, #daq-options input").forEach((e) => (e.disabled = running));
+  const state = $("daq-state"), dot = state.firstElementChild, text = state.lastElementChild;
+  if (!s.connected) { dot.className = "dot"; text.textContent = "Not connected"; }
+  else if (running) {
+    const o = s.daq_options;
+    const parts = [fmt(o.rate, 0) + " Hz", o.plot && "plot", o.record && "recording in " + o.folder, o.process && "processing", o.c_reader && "C reader"].filter(Boolean);
+    dot.className = "dot good pulse"; text.textContent = `running for ${formatRuntime(s.daq_duration)} · ${parts.join(", ")}`;
+  } else { dot.className = "dot"; text.textContent = "stopped"; }
+}
+$("btn-daq").onclick = async () => {
+  const btn = $("btn-daq");
+  $("daq-error").textContent = "";
+  btn.disabled = true;
+  if (status && status.daq_running) {
+    btn.textContent = "Stopping …";
+    try { await post("/api/daq/stop"); } catch (e) { $("daq-error").textContent = e.message; }
+  } else {
+    btn.textContent = "Starting …";
+    try { await post("/api/daq/start", daqOptions()); } catch (e) { $("daq-error").textContent = e.message; }
+  }
+  await refreshStatus();
+};
+
+
+// ---------------------------------------------------------------- tabs
+function showTab(name) {
+  if (!document.querySelector(`[data-panel="${name}"]`)) name = status && status.connected ? "device" : "settings";
+  document.querySelectorAll("[data-tab]").forEach((b) => { b.classList.toggle("active", b.dataset.tab === name); b.setAttribute("aria-selected", b.dataset.tab === name); });
+  document.querySelectorAll("[data-panel]").forEach((p) => p.classList.toggle("hidden", p.dataset.panel !== name));
+  if (location.hash !== "#" + name) history.replaceState(null, "", "#" + name);
+  if (name === "layout" && !layout) loadLayout();
+  if (name === "fpga") loadBitstreams();
+  if (name === "twin" && !twinFunctions) loadTwinFunctions();
+}
+document.querySelectorAll("[data-tab]").forEach((b) => (b.onclick = () => showTab(b.dataset.tab)));
+function markTab(name, running) {
+  const b = document.querySelector(`[data-tab="${name}"]`);
+  const dot = b.querySelector(".tab-dot");
+  if (running && !dot) { const d = document.createElement("span"); d.className = "tab-dot"; d.title = "running"; b.append(d); }
+  if (!running && dot) dot.remove();
+}
+
+// ---------------------------------------------------------------- DAQ layout
+let layout = null;          // {plot_title, channel_configs, stream_names}
+let layoutDirty = false;
+const DEFAULT_COLOURS = ["#257de0", "#f47230", "#00b894", "#f2a600", "#ee7fac", "#008a17", "#6a4ce2", "#ec4647"];
+const PG_COLOURS = { r: "#ff0000", g: "#00ff00", b: "#0000ff", c: "#00ffff", m: "#ff00ff", y: "#ffff00", k: "#000000", w: "#ffffff" };
+
+function deviceStreams() { return (status && status.daq_info && status.daq_info.streams) || []; }
+function defaultStreamName(s) { return s.type === "SYSTEM" ? "system" : "data" + s.index; }
+function currentStreamNames() {
+  const streams = deviceStreams();
+  if (streams.length) return streams.map((s, i) => (layout.stream_names[i] || "").trim() || defaultStreamName(s));
+  return layout.stream_names.length ? [...layout.stream_names] : [];
+}
+function streamOptions() {
+  const names = currentStreamNames();
+  const known = new Set(names);
+  for (const ch of layout.channel_configs) known.add(ch.lsl_stream_name);
+  known.add("filt");
+  return [...known];
+}
+function channelCount(name) {
+  if (name === "filt") name = currentStreamNames()[0];
+  const idx = currentStreamNames().indexOf(name);
+  const s = deviceStreams()[idx];
+  return s ? s.channels : null;
+}
+async function loadLayout(url = "/api/layout") {
+  try {
+    const data = await get(url);
+    layout = { plot_title: data.plot_title, channel_configs: data.channel_configs.map((c) => ({ ...c, curve_color: PG_COLOURS[c.curve_color] || c.curve_color })),
+               stream_names: data.stream_names || [] };
+    if (url === "/api/layout") $("layout-file").textContent = (data.exists ? "" : "not saved yet: ") + data.path;
+    layoutDirty = url !== "/api/layout";
+    renderLayout();
+  } catch (e) { $("layout-error").textContent = e.message; }
+}
+function setDirty() { layoutDirty = true; $("layout-result").replaceChildren(); }
+function renderLayout() {
+  if (!layout) return;
+  // --- stream names
+  const tbody = $("stream-names"); tbody.replaceChildren();
+  const streams = deviceStreams();
+  const rows = streams.length ? streams : layout.stream_names.map((n, i) => ({ index: i, type: "?" }));
+  if (!rows.length) {
+    const tr = document.createElement("tr"); const td = document.createElement("td"); td.colSpan = 9; td.className = "empty-list";
+    td.textContent = "Connect to a device to see its streams (default names data0, data1, …)"; tr.append(td); tbody.append(tr);
+  }
+  rows.forEach((s, i) => {
+    const tr = document.createElement("tr");
+    const idx = document.createElement("td"); idx.textContent = s.index; tr.append(idx);
+    const td = document.createElement("td"); const inp = document.createElement("input");
+    inp.value = layout.stream_names[i] || ""; inp.placeholder = s.type === "?" ? "" : defaultStreamName(s); inp.spellcheck = false;
+    inp.onchange = () => {
+      const old = currentStreamNames()[i];
+      while (layout.stream_names.length < rows.length) layout.stream_names.push("");
+      layout.stream_names[i] = inp.value.trim();
+      const now = currentStreamNames()[i];
+      if (old && now && old !== now) layout.channel_configs.forEach((c) => { if (c.lsl_stream_name === old) c.lsl_stream_name = now; });
+      if (layout.stream_names.every((n) => !n)) layout.stream_names = [];
+      setDirty(); renderLayout();
+    };
+    td.append(inp); tr.append(td);
+    const info = s.type === "?" ? ["", "", "", "", "", "", ""] : [s.head, s.type, s.channels, s.samples, s.bytes_sample + (s.signed ? " s" : ""),
+      s.batch ? "Block" : "Single sample", fmt(s.rate, s.rate < 10 ? 2 : 0) + " Hz"];
+    for (const v of info) { const c = document.createElement("td"); c.textContent = v; tr.append(c); }
+    tbody.append(tr);
+  });
+  if (streams.length && layout.stream_names.length && layout.stream_names.length !== streams.length) {
+    const tr = document.createElement("tr"); const td = document.createElement("td"); td.colSpan = 9; td.className = "warn-text";
+    td.textContent = `The saved layout names ${layout.stream_names.length} streams, the device has ${streams.length}.`; tr.append(td); tbody.append(tr);
+  }
+  // --- grid
+  const nRows = layout.plot_title.length, nCols = Math.max(...layout.plot_title.map((r) => r.length));
+  $("grid-rows").value = nRows; $("grid-cols").value = nCols;
+  const grid = $("grid-preview"); grid.replaceChildren();
+  grid.style.gridTemplateColumns = `repeat(${nCols}, minmax(0, 1fr))`;
+  for (let r = 0; r < nRows; r++) for (let c = 0; c < nCols; c++) {
+    const cell = document.createElement("div"); cell.className = "cell";
+    const title = layout.plot_title[r][c] ?? null;
+    if (title !== null) cell.classList.add("used");
+    const pos = document.createElement("div"); pos.className = "pos"; pos.textContent = `Row ${r + 1}, column ${c + 1}`;
+    const inp = document.createElement("input"); inp.value = title ?? ""; inp.placeholder = "free (no plot)";
+    inp.onchange = () => { layout.plot_title[r][c] = inp.value.trim() || null; setDirty(); renderLayout(); };
+    const chips = document.createElement("div"); chips.className = "chips";
+    layout.channel_configs.filter((ch) => ch.position[0] === r && ch.position[1] === c).forEach((ch) => {
+      const chip = document.createElement("span"); chip.className = "cchip";
+      const i = document.createElement("i"); i.style.background = ch.curve_color;
+      chip.append(i, document.createTextNode(`${ch.channel_name} (${ch.lsl_stream_name}[${ch.stream_channel_idx}])`)); chips.append(chip);
+    });
+    cell.append(pos, inp, chips); grid.append(cell);
+  }
+  // --- channels
+  const body = $("channel-rows"); body.replaceChildren();
+  const plots = [];
+  layout.plot_title.forEach((row, r) => row.forEach((t, c) => { if (t !== null && t !== undefined) plots.push({ r, c, t }); }));
+  const opts = streamOptions();
+  layout.channel_configs.forEach((ch, idx) => {
+    const tr = document.createElement("tr");
+    const cell = (el) => { const td = document.createElement("td"); td.append(el); tr.append(td); return td; };
+    const stream = document.createElement("select");
+    for (const n of opts) stream.add(new Option(n, n));
+    stream.value = ch.lsl_stream_name;
+    stream.onchange = () => { ch.lsl_stream_name = stream.value; setDirty(); renderLayout(); };
+    cell(stream);
+    const num = document.createElement("input"); num.type = "number"; num.min = 0; num.value = ch.stream_channel_idx;
+    const count = channelCount(ch.lsl_stream_name);
+    if (count !== null) { num.max = count - 1; if (ch.stream_channel_idx >= count) { num.classList.add("invalid"); num.title = `The stream has ${count} channels`; } }
+    num.onchange = () => { ch.stream_channel_idx = Math.max(0, parseInt(num.value || "0", 10)); setDirty(); renderLayout(); };
+    cell(num).className = "num";
+    const name = document.createElement("input"); name.value = ch.channel_name;
+    name.onchange = () => { ch.channel_name = name.value; setDirty(); renderLayout(); };
+    cell(name);
+    const unit = document.createElement("input"); unit.value = ch.channel_unit; unit.style.width = "80px";
+    unit.onchange = () => { ch.channel_unit = unit.value; setDirty(); };
+    cell(unit).className = "num";
+    const col = document.createElement("input"); col.type = "color"; col.value = ch.curve_color;
+    col.onchange = () => { ch.curve_color = col.value; setDirty(); renderLayout(); };
+    cell(col).className = "num";
+    const plot = document.createElement("select");
+    for (const p of plots) plot.add(new Option(`${p.r + 1},${p.c + 1}: ${p.t}`, `${p.r},${p.c}`));
+    const key = `${ch.position[0]},${ch.position[1]}`;
+    if (!plots.some((p) => `${p.r},${p.c}` === key)) { plot.add(new Option("– no plot –", key)); plot.classList.add("invalid"); }
+    plot.value = key;
+    plot.onchange = () => { ch.position = plot.value.split(",").map(Number); setDirty(); renderLayout(); };
+    cell(plot);
+    const del = document.createElement("button"); del.type = "button"; del.className = "small danger"; del.textContent = "✕"; del.title = "Remove channel";
+    del.onclick = () => { layout.channel_configs.splice(idx, 1); setDirty(); renderLayout(); };
+    cell(del).className = "num";
+    body.append(tr);
+  });
+  if (!layout.channel_configs.length) {
+    const tr = document.createElement("tr"); const td = document.createElement("td"); td.colSpan = 7; td.className = "empty-list"; td.textContent = "No channels"; tr.append(td); body.append(tr);
+  }
+  $("btn-layout-save").textContent = layoutDirty ? "Save layout *" : "Save layout";
+}
+function resizeGrid() {
+  const rows = Math.min(8, Math.max(1, parseInt($("grid-rows").value || "1", 10)));
+  const cols = Math.min(8, Math.max(1, parseInt($("grid-cols").value || "1", 10)));
+  layout.plot_title = Array.from({ length: rows }, (_, r) => Array.from({ length: cols }, (_, c) => {
+    const old = layout.plot_title[r] && layout.plot_title[r][c];
+    return old === undefined ? `plot ${r + 1},${c + 1}` : old;
+  }));
+  setDirty(); renderLayout();
+}
+$("grid-rows").onchange = resizeGrid; $("grid-cols").onchange = resizeGrid;
+$("btn-add-channel").onclick = () => {
+  if (!layout) return;
+  const first = layout.plot_title.flatMap((row, r) => row.map((t, c) => (t !== null ? [r, c] : null))).find(Boolean) || [0, 0];
+  const stream = currentStreamNames()[0] || "data0";
+  layout.channel_configs.push({ lsl_stream_name: stream, channel_name: `CH${layout.channel_configs.length}`, channel_unit: "LSB",
+    curve_color: DEFAULT_COLOURS[layout.channel_configs.length % DEFAULT_COLOURS.length], position: first, stream_channel_idx: 0 });
+  setDirty(); renderLayout();
+};
+$("btn-layout-save").onclick = async () => {
+  $("layout-error").textContent = "";
+  const names = layout.stream_names.some((n) => n) ? currentStreamNames() : [];
+  try {
+    const r = await post("/api/layout", { ...layout, stream_names: names });
+    layout.stream_names = r.layout.stream_names || [];
+    layoutDirty = false; renderLayout();
+    showResult($("layout-result"), true, "Saved, used from the next start of the DAQ");
+    await loadLayout();
+  } catch (e) { $("layout-error").textContent = e.message; }
+};
+$("btn-layout-reload").onclick = () => { if (!layoutDirty || confirm("Discard the changes?")) loadLayout(); };
+$("btn-layout-default").onclick = () => { if (confirm("Replace the layout by the default layout (not saved yet)?")) loadLayout("/api/layout/default"); };
+
+// ---------------------------------------------------------------- DAQ twin
+let twinFunctions = null;
+let twinPipeline = [];
+async function loadTwinFunctions() {
+  try {
+    const r = await get("/api/twin/functions");
+    twinFunctions = r.functions;
+    const sel = $("twin-func"); sel.replaceChildren();
+    for (const f of twinFunctions) sel.add(new Option(f.name + (f.can_end ? "" : " (not as last function)"), f.name));
+    $("twin-funcs-hint").textContent = twinFunctions.length ? `Functions of ${r.path}` : `No functions found in ${r.path}`;
+    if (!twinPipeline.length) {
+      const fw = twinFunctions.find((f) => f.name === "FirmwareProcessing.run_sequential") || twinFunctions.find((f) => f.can_end);
+      if (fw) twinPipeline = [fw.name];
+    }
+    renderPipeline();
+  } catch (e) { $("twin-error").textContent = e.message; }
+}
+function renderPipeline() {
+  const ol = $("twin-pipeline"); ol.replaceChildren();
+  twinPipeline.forEach((name, idx) => {
+    const f = (twinFunctions || []).find((x) => x.name === name) || { doc: "" };
+    const li = document.createElement("li");
+    const nr = document.createElement("span"); nr.className = "hint"; nr.style.margin = "0"; nr.textContent = idx + 1 + ".";
+    const grow = document.createElement("div"); grow.className = "grow";
+    const n = document.createElement("div"); n.className = "fname"; n.textContent = name;
+    const d = document.createElement("div"); d.className = "fdoc"; d.textContent = f.doc; d.title = f.doc;
+    grow.append(n, d);
+    if (idx === twinPipeline.length - 1 && f.can_end === false) {
+      const w = document.createElement("div"); w.className = "warn-text";
+      w.textContent = "Cannot be the last function: needs a return annotation with data type (e.g. -> np.ndarray[np.int32])";
+      grow.append(w);
+    }
+    const up = document.createElement("button"); up.type = "button"; up.className = "small"; up.textContent = "↑"; up.title = "Move up"; up.disabled = idx === 0;
+    up.onclick = () => { [twinPipeline[idx - 1], twinPipeline[idx]] = [twinPipeline[idx], twinPipeline[idx - 1]]; renderPipeline(); };
+    const del = document.createElement("button"); del.type = "button"; del.className = "small danger"; del.textContent = "✕"; del.title = "Remove";
+    del.onclick = () => { twinPipeline.splice(idx, 1); renderPipeline(); };
+    li.append(nr, grow, up, del); ol.append(li);
+  });
+  if (!twinPipeline.length) { const li = document.createElement("li"); li.className = "empty-list"; li.textContent = "Empty pipeline: add a function"; ol.append(li); }
+}
+$("btn-twin-add").onclick = () => { if ($("twin-func").value) { twinPipeline.push($("twin-func").value); renderPipeline(); } };
+function twinMode() { return document.querySelector('input[name="twin-mode"]:checked').value; }
+document.querySelectorAll('input[name="twin-mode"]').forEach((r) => (r.onchange = () => {
+  $("twin-loopback").classList.toggle("hidden", twinMode() !== "loopback");
+  $("twin-stream").classList.toggle("hidden", twinMode() !== "stream");
+  renderStatus();
+}));
+function twinOptions() {
+  const num = (id) => Number($(id).value);
+  return { mode: twinMode(), pipeline: twinPipeline, rate: num("twin-rate"), window: num("twin-window"), num_samples: num("twin-chunk"),
+           block_samples: num("twin-block"), realtime: $("twin-realtime").checked, plot: $("twin-plot").checked, record: $("twin-record").checked,
+           source: $("twin-source").value.trim(),
+           signal: { offset: num("sig-offset"), amp1: num("sig-amp1"), freq1: num("sig-freq1"), amp2: num("sig-amp2"), freq2: num("sig-freq2") } };
+}
+function renderTwin(s) {
+  const job = s.jobs.twin, running = !!(job && job.running);
+  const btn = $("btn-twin");
+  const needsDevice = twinMode() === "loopback";
+  btn.disabled = running ? false : (needsDevice && (!s.connected || !!s.busy));
+  btn.textContent = running ? "Stop twin" : "Start twin";
+  btn.classList.toggle("primary", !running); btn.classList.toggle("danger", running);
+  document.querySelectorAll('[data-panel="twin"] input, [data-panel="twin"] select, #btn-twin-add').forEach((e) => (e.disabled = running));
+  document.querySelectorAll("#twin-pipeline button").forEach((e) => (e.disabled = running || e.disabled));
+  const dot = $("twin-state").firstElementChild, text = $("twin-state").lastElementChild;
+  if (running) {
+    const o = job.options;
+    dot.className = "dot good pulse";
+    text.textContent = `running for ${formatRuntime(job.duration)} · ` + (o.mode === "loopback" ? `loopback ${fmt(o.rate, 0)} Hz${o.realtime ? ", real time" : ""}` : `stream ${o.source}`);
+  } else if (job) {
+    dot.className = "dot " + (job.exit_code ? "critical" : "");
+    text.textContent = job.exit_code ? `ended with an error (exit code ${job.exit_code}), see the log` : "stopped";
+  } else if (needsDevice && !s.connected) { dot.className = "dot"; text.textContent = "Connect to a device for the loopback test"; }
+  else { dot.className = "dot"; text.textContent = "stopped"; }
+  const mae = job && job.metrics && job.metrics.mae;
+  $("twin-mae").textContent = mae === undefined || mae === null ? "–" : fmt(mae, 3);
+  const p = s.connected && s.daq_info && s.daq_info.processing;
+  $("twin-proc-layout").textContent = p ? `Processing of the device: input ${p.in[0]} × ${p.in[1]} × ${p.in[2]} bytes, output ${p.out[0]} × ${p.out[1]} × ${p.out[2]} bytes (run_sequential)` : "";
+  const list = $("twin-source-list"), names = [...(layout ? currentStreamNames() : deviceStreams().map(defaultStreamName)), "filt"];
+  if (list.dataset.key !== names.join()) { list.dataset.key = names.join(); list.replaceChildren(...names.map((n) => new Option(n, n))); }
+  markTab("twin", running);
+}
+$("btn-twin").onclick = async () => {
+  const btn = $("btn-twin");
+  $("twin-error").textContent = "";
+  btn.disabled = true;
+  const job = status && status.jobs.twin;
+  if (job && job.running) {
+    btn.textContent = "Stopping …";
+    try { await post("/api/twin/stop"); } catch (e) { $("twin-error").textContent = e.message; }
+  } else {
+    btn.textContent = "Starting …";
+    try { await post("/api/twin/start", twinOptions()); } catch (e) { $("twin-error").textContent = e.message; }
+  }
+  await refreshStatus();
+};
+
+// ---------------------------------------------------------------- FPGA
+let bitstreams = [];
+async function loadBitstreams() {
+  try {
+    const r = await get("/api/fpga/files");
+    bitstreams = r.files;
+    const sel = $("fpga-file"), cur = sel.value;
+    sel.replaceChildren();
+    if (!bitstreams.length) sel.add(new Option("– no bitstream found –", ""));
+    for (const f of bitstreams) sel.add(new Option(`${f.name} (${f.source === "build" ? "1_fpga/build" : "uploaded"}, ${fmt(f.size / 1024, 0)} kB, ${new Date(f.mtime * 1000).toLocaleString("en-GB")})`, f.path));
+    if (bitstreams.some((f) => f.path === cur)) sel.value = cur;
+    $("fpga-files-hint").textContent = `Searched in ${r.build_dir} and the uploaded files.`;
+  } catch (e) { $("fpga-error").textContent = e.message; }
+}
+$("btn-fpga-files").onclick = loadBitstreams;
+$("fpga-upload").onchange = async () => {
+  const file = $("fpga-upload").files[0];
+  if (!file) return;
+  $("fpga-error").textContent = "";
+  try {
+    const res = await fetch("/api/fpga/upload?name=" + encodeURIComponent(file.name), { method: "POST", headers: { "Content-Type": "application/octet-stream" }, body: file });
+    const data = await res.json();
+    if (!res.ok) throw new Error(data.error || "Upload failed");
+    await loadBitstreams();
+    $("fpga-file").value = data.file.path;
+  } catch (e) { $("fpga-error").textContent = e.message; }
+  $("fpga-upload").value = "";
+  refreshStatus();
+};
+async function runFpga(action) {
+  $("fpga-error").textContent = "";
+  const body = { action, vendor: $("fpga-vendor").value, file: $("fpga-file").value, start_page: Number($("fpga-start-page").value),
+                 erase: $("fpga-erase").checked, verify: $("fpga-verify").checked, start_after: $("fpga-start").checked };
+  if ((action === "flash" || action === "check") && !body.file) { $("fpga-error").textContent = "Please select or upload a bitstream"; return; }
+  if (action === "flash") {
+    const name = $("fpga-file").selectedOptions[0].text;
+    if (!confirm(`Write ${name} into the FPGA flash${body.erase ? " (the whole flash is erased before)" : ""}?`)) return;
+  }
+  try { await post("/api/fpga/run", body); } catch (e) { $("fpga-error").textContent = e.message; }
+  refreshStatus();
+}
+$("btn-fpga-flash").onclick = () => runFpga("flash");
+document.querySelectorAll("[data-fpga]").forEach((b) => (b.onclick = () => runFpga(b.dataset.fpga)));
+const FPGA_ACTION_NAMES = { info: "Read flash info", flash: "Flash bitstream", check: "Check flash", start: "Start FPGA", power_off: "Switch off FPGA" };
+function renderFpga(s) {
+  const job = s.jobs.fpga, running = !!(job && job.running);
+  document.querySelectorAll(".needs-fpga").forEach((b) => (b.disabled = !s.connected || !!s.busy));
+  const dot = $("fpga-state").firstElementChild, text = $("fpga-state").lastElementChild;
+  if (!job) { dot.className = "dot"; text.textContent = s.connected ? "No job yet" : "Not connected"; }
+  else {
+    const name = FPGA_ACTION_NAMES[job.options.action];
+    dot.className = "dot " + (running ? "good pulse" : job.exit_code ? "critical" : "good");
+    text.textContent = running ? `${name} running for ${formatRuntime(job.duration)}` : job.exit_code ? `${name} failed (exit code ${job.exit_code}), see the log` : `${name} done in ${formatRuntime(job.duration)}`;
+  }
+  const p = job && job.progress;
+  const share = p && p.total ? p.done / p.total : 0;
+  $("fpga-progress").style.width = (100 * share).toFixed(1) + "%";
+  $("fpga-progress-text").textContent = p && p.total ? `${p.desc}: ${p.done} / ${p.total} pages (${fmt(100 * share, 0)} %)` : "";
+  const info = job && job.result && job.result.flash, dl = $("fpga-info");
+  const key = JSON.stringify(info || {});
+  if (dl.dataset.key !== key) {
+    dl.dataset.key = key; dl.replaceChildren();
+    if (info) {
+      const rows = [["Manufacturer ID", "0x" + info.manu_id.toString(16).toUpperCase().padStart(2, "0")], ["Device ID", "0x" + info.dev_id.toString(16).toUpperCase().padStart(2, "0")],
+        ["Memory type", "0x" + info.mem_type.toString(16).toUpperCase().padStart(2, "0")], ["Capacity", fmt(info.capacity / 1024 / 1024, 1) + " MB"],
+        ["Page size", info.pagesize + " bytes"], ["Block size", info.blocksize + " bytes"], ["Status register", "0x" + info.status.toString(16).toUpperCase().padStart(4, "0")]];
+      for (const [k, v] of rows) { const dt = document.createElement("dt"); dt.textContent = k; const dd = document.createElement("dd"); dd.textContent = v; dl.append(dt, dd); }
+    }
+  }
+  markTab("fpga", running);
+}
+
+// ---------------------------------------------------------------- start
+(async () => {
+  await scan();
+  await refreshStatus();
+  if (status && status.settings) fillForm(status.settings);
+  loadLayout();
+  showTab(location.hash.slice(1));
+  setInterval(refreshStatus, 1000);
+})();
+</script>
+</body>
+</html>

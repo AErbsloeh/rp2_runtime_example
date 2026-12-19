@@ -8,3 +8,6 @@
 .python-version
 *.out
 temp_test
+
+# profiles of the dashboard run_api (local devices and IP addresses)
+run_api.json

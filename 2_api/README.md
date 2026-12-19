@@ -65,6 +65,22 @@ dut.do_reset()           # restart of the firmware
 ```
 Names of pins and states of your own firmware are added with `extend_pins_list` and `extend_states_list`. The commands are defined in `api/definitions.py` and correspond to the callbacks of the firmware (`0_firmware/callbacks`).
 
+## Dashboard
+`run_api.py` (with `run_api.html`) is the main file for the user: it uses the API in the browser (http://localhost:8081). It is part of the built package and installed there as command `run_api`.
+```
+uv run run_api.py                            # --http-port 8081, --no-browser
+```
+Start it in the project folder (the one with `pyproject.toml`): the profiles (`run_api.json`), the plot layout (`plot_config.json`) and the twin functions (`examples/twin_config.py`) are taken from there.
+The left side holds the tabs, the status of the device (state, temperature, runtime since reset, read every second), the control and the log.
+- **Tab Settings:** the USB ports are listed (RP2 devices first, "Search" lists them again), network devices (TCP/UDP with host and port) are saved as profiles in `run_api.json` together with the timeout. The names of the pins and system states come from the API (`extend_pins_list`, `extend_states_list` in your `DeviceAPI`), the dashboard has no settings for them. A profile is loaded with "Load profile", the button "Connect" changes to "Disconnect" while connected.
+- **Control:** LED, echo (an integer is sent with `echo_value`, everything else with `echo`), reset.
+- **Tab Device info:** everything of `get_state()` (state, temperature, runtime since reset, system clock, firmware version, `firmware_hash` compared with `version.h` of the build folders in `0_firmware`, `board_id`, active pins), the DAQ streams of the device (head, type, channels, samples, bytes, mode, rate, packet size, CRC, LSL name) and the layout of the processing blocks. "Refresh" reads them again (e.g. after a new firmware).
+- **Tab DAQ:** start and stop of `start_daq()` with LSL, plot windows, recording, processing and C reader as options, the DAQ streams of the device with their LSL names (`stream_names` of `start_daq`) and the layout of the plots in `plot_config.json` (plot grid with titles, empty title = free place, and the channels with stream, channel index, name, unit, colour and plot). The DAQ uses the saved layout from the next start on. While the DAQ runs, the status comes from the system stream of the firmware.
+- **Tab DAQ twin:** the digital twin of the package `twin` with a pipeline of the functions of `examples/twin_config.py`. "Loopback test with the device" runs the flow of `examples/run_twin.py` (test signal, `DeviceLoopback`, twin, `ErrorMonitor`, live plot) and shows the running MAE, "Twin on an LSL stream" processes a stream of the running DAQ (e.g. `data0`).
+- **Tab FPGA:** flashes a bitstream (from `1_fpga/build` or uploaded) with `FlashFPGA` (vendor, start page, erase, check, start of the FPGA afterwards, progress bar), reads the flash information, starts or switches off the FPGA. It needs a firmware with FPGA support.
+
+DAQ, twin and FPGA jobs run in own Python processes (the plot windows need the main thread). While a job uses the device (DAQ, loopback test, FPGA), the dashboard releases the connection and connects again afterwards.
+
 ## Data Acquisition
 `start_daq(sampling_rate, window_sec, do_plot, do_record, do_process, folder_name, stream_names, use_c_reader)` reads the DAQ streams of the firmware and starts the acquisition.
 - **Several streams**: The firmware can provide multiple DAQ streams with own packet ids, channels and transfer modes (sample or batch). The transfer mode and the buffer sizes are fixed by the firmware at initialisation and cannot be changed through the API; they are read with `get_daq_characteristics`. Each one is published as own LSL stream: `data0`, `data1`, ... or the names in `stream_names`. A stream of the type `SYSTEM` is called `system` (channels `state`, `clock` in 10 kHz, `pins`, `temp_raw`, one sample per second), so the system state is available and recorded while the DAQ runs.
