@@ -20,19 +20,28 @@ class FlashFPGA(DeviceAPI):
     _fpga_vendor: BitstreamVendor
 
     def __init__(
-        self, vendor: BitstreamVendor | str, com_name: str = "AUTOCOM", timeout: float = 1.0
+        self,
+        vendor: BitstreamVendor | str,
+        com_name: str = "AUTOCOM",
+        timeout: float = 1.0,
+        transport: str = "usb",
+        host: str = "",
+        port: int = 4242,
     ) -> None:
         """Interface class for flashing the FPGA on a custom DAQ device
         :param vendor:      BitstreamVendor or its name as string for reading the bitstream file: "amd", "lattice" or "ccgm"
         :param com_name:    String with the serial port name of the used device
         :param timeout:     Floating value with timeout for the communication [Default, not during DAQ]
+        :param transport:   String with transport backend: "usb", "tcp" (WiFi or Ethernet) or "udp" (Ethernet)
+        :param host:        String with IP address or hostname for the TCP or UDP transport
+        :param port:        Integer with port for the TCP or UDP transport
         """
         if not DeviceAPI.has_fpga:
             raise RuntimeError(
                 "No FPGA is declared: set has_fpga = True in DeviceAPI if an FPGA is connected"
             )
 
-        super().__init__(com_name, timeout)
+        super().__init__(com_name=com_name, timeout=timeout, transport=transport, host=host, port=port)
         if isinstance(vendor, str):
             self._fpga_vendor = BitstreamVendor[vendor.upper()]
         else:
