@@ -2,6 +2,7 @@
 #include <string.h>
 #include "callbacks/rpc_callbacks.h"
 #include "hardware_io.h"
+#include "pico/unique_id.h"
 #include "version.h"
 #include "hal/daq/processing.h"
 #include "hal/transport/transport.h"
@@ -23,7 +24,7 @@ void get_charac_system(void){
     uint16_t temp_raw = rp2_adc_read_raw(&adc_temp);
     uint16_t clk_val = (uint16_t)(clock_get_hz(clk_sys) / 10000);
 
-    char buffer_send[23] = {GET_SYSTEM_STATE};
+    char buffer_send[31] = {GET_SYSTEM_STATE};
     buffer_send[1] = (uint8_t)(get_system_state() >> 0);
     buffer_send[2] = (uint8_t)(get_system_state() >> 8);
     buffer_send[3] = (uint8_t)(clk_val >> 0);
@@ -41,9 +42,14 @@ void get_charac_system(void){
         buffer_send[idx+11] = (uint8_t)hash;
         hash >>= 8;
     }
-    /* Runtime for byte 15 to 22 */
+    pico_unique_board_id_t board_id;
+    pico_get_unique_board_id(&board_id);
     for(uint8_t idx = 0; idx < 8; idx++){
-        buffer_send[idx+15] = (uint8_t)runtime;
+        buffer_send[idx+15] = board_id.id[idx];
+    }
+    /* Runtime for byte 23 to 30 */
+    for(uint8_t idx = 0; idx < 8; idx++){
+        buffer_send[idx+23] = (uint8_t)runtime;
         runtime >>= 8;
     }
     transport_write(buffer_send, sizeof(buffer_send));

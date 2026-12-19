@@ -127,6 +127,7 @@ target_link_libraries(main
     pico_stdlib
     pico_bootsel_via_double_reset
     pico_multicore
+    pico_unique_id
     hardware_watchdog
     hardware_clocks
     hardware_gpio
