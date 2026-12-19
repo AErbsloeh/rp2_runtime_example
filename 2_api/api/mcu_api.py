@@ -71,7 +71,9 @@ class DeviceAPI(BasicAPI):
         if not self._daq_streams:
             num_streams = self._get_number_daq_tasks()
             self._register_daq_streams([self.get_daq_characteristics(idx) for idx in range(num_streams)])
-        heads = [head for head, config in self._daq_streams.items() if config.data_type != DaqDataType.SYSTEM]
+        heads = [
+            head for head, config in self._daq_streams.items() if config.data_type != DaqDataType.SYSTEM
+        ]
         head_result = heads[stream_index]
         timeout_before = self._device.timeout
         self._device.timeout = timeout

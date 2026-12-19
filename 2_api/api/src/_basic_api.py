@@ -513,12 +513,14 @@ class BasicAPI:
                 sampling_rate=config.sampling_rate,
                 channel_labels=(
                     list(SYSTEM_STREAM_LABELS)
-                    if config.data_type == DaqDataType.SYSTEM and config.num_channels == len(SYSTEM_STREAM_LABELS)
+                    if config.data_type == DaqDataType.SYSTEM
+                    and config.num_channels == len(SYSTEM_STREAM_LABELS)
                     else [f"CH{idx}" for idx in range(config.num_channels)]
                 ),
                 channel_units=(
                     list(SYSTEM_STREAM_UNITS)
-                    if config.data_type == DaqDataType.SYSTEM and config.num_channels == len(SYSTEM_STREAM_UNITS)
+                    if config.data_type == DaqDataType.SYSTEM
+                    and config.num_channels == len(SYSTEM_STREAM_UNITS)
                     else ["LSB" for _ in range(config.num_channels)]
                 ),
                 channel_layout=[[idx] for idx in range(config.num_channels)],
