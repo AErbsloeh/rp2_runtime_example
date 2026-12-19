@@ -4,6 +4,7 @@ from logging import getLogger
 import pytest
 
 from api.definitions import Commands, DaqDataType
+from api.src import _basic_api
 from api.src._basic_api import BasicAPI
 from api.src._helper import DataAcquisitionConfig
 
@@ -181,10 +182,12 @@ def test_init_stops_a_daq_that_still_runs_from_a_previous_session(monkeypatch):
             self.events.append("empty")
             return num
 
-    monkeypatch.setattr("api.src._basic_api.InterfaceSerial", FakeSerial)
-    monkeypatch.setattr("api.src._basic_api.sleep", lambda _: None)
+    monkeypatch.setattr(
+        _basic_api.InterfaceSelector, "get_classes", staticmethod(lambda: {"usb": FakeSerial})
+    )
+    monkeypatch.setattr(_basic_api, "sleep", lambda _: None)
 
-    dut = DeviceAPI(com_name="COM_TEST")
+    dut = DeviceAPI(host="COM_TEST")
 
     assert dut._device.events[0] == "open"
     assert ("write", int(Commands.STOP_DAQ)) in dut._device.events

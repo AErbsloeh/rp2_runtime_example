@@ -14,7 +14,7 @@ from api.src._helper import build_crc16_ccitt, convert_pin_state, convert_system
 @pytest.fixture(scope="session", autouse=True)
 def dut():
     DeviceAPI().do_reset()
-    mcu_api = DeviceAPI(com_name="AUTOCOM")
+    mcu_api = DeviceAPI(host="auto")
     mcu_api.open()
     yield mcu_api
 
@@ -145,7 +145,7 @@ def test_run_daq(dut: DeviceAPI, path: Path):
 @pytest.mark.hardware
 def test_get_number_daq_tasks(dut: DeviceAPI):
     num = dut._get_number_daq_tasks()
-    assert num == 2
+    assert num == 3
 
 
 @pytest.mark.hardware

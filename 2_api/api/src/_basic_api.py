@@ -19,9 +19,8 @@ from ._helper import (
     convert_system_state,
     get_path_to_project,
 )
-from ._interface_serial import InterfaceSerial, get_comport_name
-from ._interface_tcp import InterfaceTcp
-from ._interface_udp import InterfaceUdp
+from ._interface import Interface
+from ._interface_selector import InterfaceSelector
 from ._live_visualize import ChannelConfig, LivePlotterChannelConfig
 from ._lsl import ThreadLSL
 
@@ -39,13 +38,12 @@ class BasicAPI:
     _logger: Logger
     _num_bytes_head: int = 1
     _num_bytes_data: int = 3
-    _device: InterfaceSerial | InterfaceTcp | InterfaceUdp
+    _device: Interface
     _daq_streams: dict[int, DataAcquisitionConfig]
     _daq_dtypes: dict[int, np.dtype]
     _rx_buffer: bytearray = bytearray()
     _num_skipped_bytes: int = 0
     _timeout_default: float
-    _usb_vid: int = 0x2E8A
     _last_idx: dict[int, int]
     _num_package_loss: int = 0
     _num_daq_tasks: int = 0
@@ -57,44 +55,30 @@ class BasicAPI:
 
     def __init__(
         self,
-        com_name: str = "AUTOCOM",
-        timeout: float = 0.1,
         transport: str = "usb",
-        host: str = "",
+        host: str = "auto",
         port: int = 4242,
+        timeout: float = 0.1,
     ) -> None:
         """Interface class for handling with a custom DAQ device
-        :param com_name:    String with the serial port name of the used device
-        :param timeout:     Floating value with timeout for the communication [Default, not during DAQ]
         :param transport:   String with transport backend: "usb", "tcp" (WiFi or Ethernet, "wifi" is the same) or "udp" (Ethernet)
-        :param host:        String with IP address or hostname for the TCP or UDP transport
+        :param host:        String with the device: serial port for USB (e.g. "COM3", "/dev/cu.usbmodem1101"), IP address or
+                            hostname for TCP and UDP. "auto": first RP2 device at USB (InterfaceSerial) or first device of the
+                            discovery in the network with this transport (discover_devices, the port is taken from it)
         :param port:        Integer with port for the TCP or UDP transport
+        :param timeout:     Floating value with timeout for the communication [Default, not during DAQ]
         """
         self._logger = getLogger(__name__)
         self._timeout_default = timeout
 
-        transport = transport.lower()
-        if transport == "usb":
-            self._device = InterfaceSerial(
-                com_name=com_name if com_name != "AUTOCOM" else get_comport_name(usb_vid=self._usb_vid),
-                baud=230400,
-                num_bytes_head=self._num_bytes_head,
-                num_bytes_data=self._num_bytes_data,
-                timeout=self._timeout_default,
-            )
-        elif transport in ("tcp", "wifi", "udp"):
-            if host == "":
-                raise ValueError(f"host must be set when using the {transport} transport")
-            interface = InterfaceUdp if transport == "udp" else InterfaceTcp
-            self._device = interface(
-                host=host,
-                port=port,
-                num_bytes_head=self._num_bytes_head,
-                num_bytes_data=self._num_bytes_data,
-                timeout=self._timeout_default,
-            )
-        else:
-            raise ValueError(f"Unsupported transport: {transport}")
+        self._device = InterfaceSelector.build(
+            transport,
+            host=host,
+            port=port,
+            num_bytes_head=self._num_bytes_head,
+            num_bytes_data=self._num_bytes_data,
+            timeout=self._timeout_default,
+        )
 
         self._threads = ThreadLSL()
         self._daq_streams = dict()
@@ -164,29 +148,21 @@ class BasicAPI:
             self.stop_daq()
         self._write_without_feedback(Commands.RESET)
         self.close()
-        if isinstance(self._device, InterfaceSerial):
-            self._wait_for_usb_device()
-        else:
-            sleep(2.0)
+        self._wait_for_device()
 
-    def _is_usb_device_available(self) -> bool:
-        try:
-            get_comport_name(usb_vid=self._usb_vid)
-        except ConnectionError:
-            return False
-        return True
-
-    def _wait_for_usb_device(self, timeout: float = 15.0, timeout_gone: float = 3.0) -> None:
+    def _wait_for_device(self, timeout: float = 15.0, timeout_gone: float = 3.0) -> None:
+        """Waiting after the reset until the device is gone and back (USB port, network: answer of the discovery)"""
+        interface, host = type(self._device), self._device.host
         start = monotonic()
-        while monotonic() - start < timeout_gone and self._is_usb_device_available():
+        while monotonic() - start < timeout_gone and interface.is_device_available(host):
             sleep(0.1)
         start = monotonic()
         while monotonic() - start < timeout:
-            if self._is_usb_device_available():
+            if interface.is_device_available(host):
                 sleep(0.5)
                 return
             sleep(0.2)
-        raise ConnectionError(f"USB device did not return within {timeout} s after reset")
+        raise ConnectionError(f"Device {host} did not return within {timeout} s after reset")
 
     def echo(self, data: str) -> str:
         """Sending some characters to the device and returning the result

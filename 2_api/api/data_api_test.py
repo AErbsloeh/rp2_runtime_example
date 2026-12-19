@@ -75,7 +75,8 @@ def test_recording_creates_one_file_with_all_streams(recording: Recording):
     assert recording.folder in files[0].parents
     assert recording.reader.get_path2file() == str(files[0])
     assert "filt" in recording.reader.get_file_name()
-    assert set(recording.reader.get_overview_datatypes()) == {"filt", "data0", "data1", "util"}
+    # data0/data1: DAQ streams, system: system state of the firmware (1 Hz), filt/util: streams of start_daq()
+    assert set(recording.reader.get_overview_datatypes()) == {"filt", "data0", "data1", "system", "util"}
 
 
 @pytest.mark.hardware
