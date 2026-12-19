@@ -14,7 +14,8 @@ This folder contains the firmware template for the Raspberry Pi RP2xxx MCUs . It
 | `callbacks/gpio_callbacks.c`   | Interrupt of the user button                                                                       |
 | `callbacks/fpga_callbacks.c`   | Optional: FPGA flashing and SPI (only built if the FPGA libraries are enabled)                     |
 | `transport_wifi_config.h`      | WiFi name, password and port (only needed for the WiFi transport)                                  |
-| `CMakeLists.txt`               | Board, transport (USB or WiFi) and used libraries                                                  |
+| `transport_eth_config.h`       | Pins of the W5500, IP address, MAC address, subnet mask and port (only needed for Ethernet)       |
+| `CMakeLists.txt`               | Board, transport (USB, WiFi, Bluetooth or Ethernet) and used libraries                             |
 
 The hardware drivers (LED, timer, ADC, DAQ, SPI, transport, ...) come from the [rp2_runtime_library](https://github.com/AErbsloeh/rp2_runtime_library). It is downloaded automatically while building, so nothing has to be installed by hand.
 
@@ -32,11 +33,12 @@ The hardware drivers (LED, timer, ADC, DAQ, SPI, transport, ...) come from the [
 
 After this, the Pico appears as a serial port and the Python API can connect to it (see `2_api`).
 
-## USB, WiFi or Bluetooth
+## USB, WiFi, Bluetooth or Ethernet
 The data transfer is selected with `TRANSPORT_BACKEND` in the `CMakeLists.txt`:
 - `usb` (default): the Pico is connected by cable.
 - `wifi`: needs a board with WiFi (`pico_w`, `pico2_w`). Enter the name and the password of your network in `transport_wifi_config.h`. The Python API connects to the Pico with its IP address and the port `4242`.
 - `bt`: Bluetooth Classic (serial port profile), needs a board with CYW43 (`pico_w`, `pico2_w`) or a Raspberry Pi Radio Module 2 (see the library README). Pair the computer with the device (name `PICO RP2 ...`, PIN `0000`) and use the virtual serial port of the connection like the USB port, e.g. `DeviceAPI(com_name="/dev/cu.PICORP2")`. WiFi and Bluetooth cannot be used in the same firmware.
+- `eth_tcp` / `eth_udp`: Ethernet with the W5500 (e.g. WIZ850io) on any board, e.g. `adafruit_kb2040`. Enter the pins, the IP address, the MAC address, the subnet mask and the port (`4242`) in `transport_eth_config.h`. The computer needs an IP address in the same subnet (e.g. `192.168.1.10` / `255.255.255.0`). With `TRANSPORT_ETH_USE_DHCP true`, the Pico gets its address from the router: it prints the address on the USB console and the router lists it under `TRANSPORT_ETH_HOSTNAME`. Without an answer within 6 s (e.g. cable directly at the computer), the fixed values are used. `TRANSPORT_ETH_MAC_FROM_BOARD_ID true` derives the MAC address from the unique ID of the board. The Python API connects with `transport="tcp"` or `transport="udp"` and the IP address of the Pico. With UDP, the Pico answers to the address of the last received datagram, there is no protection against lost data.
 
 After changing it, delete the folder `build` (or run *CMake: Delete Cache and Reconfigure*) and compile again.
 
