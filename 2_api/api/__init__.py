@@ -4,7 +4,14 @@ from .definitions import BitstreamVendor as BitstreamVendor
 from .definitions import DaqDataType as DaqDataType
 from .fpga_api import FlashFPGA as FlashFPGA
 from .mcu_api import DeviceAPI as DeviceAPI
+from .src._discovery import DiscoveredDevice as DiscoveredDevice
+from .src._discovery import discover_devices as discover_devices
 from .src._helper import DataAcquisitionConfig as DataAcquisitionConfig
 from .src._helper import ProcessingLayout as ProcessingLayout
 from .src._helper import SystemState as SystemState
 from .src._helper import get_path_to_project as get_path_to_project
+from .src._interface import Interface as Interface
+from .src._interface_selector import InterfaceSelector as InterfaceSelector
+from .src._interface_serial import InterfaceSerial as InterfaceSerial
+from .src._interface_tcp import InterfaceTcp as InterfaceTcp
+from .src._interface_udp import InterfaceUdp as InterfaceUdp

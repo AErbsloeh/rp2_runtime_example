@@ -49,10 +49,14 @@ Further scripts are listed in [Examples](#examples).
 ## Device Control
 The API has two layers: `BasicAPI` (`api/src/_basic_api.py`) is generic and does not need changes: connection via USB, TCP or UDP, RPC protocol, system state, LED, reading and decoding of the DAQ packets, preparation of the DAQ and LSL stream descriptions, `stop_daq`/`wait_daq`/`do_reset` and the plot definitions (also from JSON). `DeviceAPI` (`api/mcu_api.py`) is the application-specific part which you adapt: `start_daq` with the LSL threads that run during the DAQ (processing, recording, plot) and the data processing.
 
+The transports are exchangeable classes with the common base `Interface` (`api/src/_interface.py`): `InterfaceSerial` (USB, also Bluetooth SPP), `InterfaceTcp` and `InterfaceUdp` (both on `InterfaceNetwork`). All take `host`, `port`, `num_bytes_head`, `num_bytes_data` and `timeout`, have the same methods (`open`, `close`, `read`, `write`, `write_wfb`, `write_wfb_lf`, `empty_buffer`, `fileno`, `timeout`, `convert`, ...) and the class methods `find_devices()` (serial ports of RP2 devices or addresses of the discovery) and `is_device_available(host)`. `host="auto"` takes the first device of `find_devices()`. `InterfaceSelector` (`api/src/_interface_selector.py`) selects the class by the name of the transport (`get_class`, `get_transports`) and creates the interface (`build`), `BasicAPI` only calls `InterfaceSelector.build(transport, host, port, ...)`. A new transport is a new subclass of `Interface` with its `TRANSPORT` name in `InterfaceSelector.get_classes()`. `do_reset()` waits with `is_device_available` until the device is back (USB port or answer of the discovery).
+
 ```python
-dut = DeviceAPI()                                                       # USB (com_name="AUTOCOM" searches the port)
+dut = DeviceAPI()                                                       # USB, host="auto": first RP2 port (or e.g. host="COM3")
 dut = DeviceAPI(transport="tcp", host="172.20.10.5", port=4242)        # TCP: WiFi (firmware backend wifi) or Ethernet (eth_tcp), "wifi" works too
 dut = DeviceAPI(transport="udp", host="192.168.1.50", port=4242)       # UDP: Ethernet (firmware backend eth_udp), no protection against lost data
+dut = DeviceAPI(transport="tcp", host="auto")                          # first device in the network with TCP (discovery, address and port from it)
+discover_devices(transport="tcp")       # list of the devices in the network (DiscoveredDevice: host, port, transport, link, mac, board_id, name)
 
 dut.echo("hello")        # communication test with a string
 dut.echo_value(-1234)    # loopback of one signed 24 bit integer (returns the value from the device)
@@ -63,6 +67,8 @@ dut.get_state()          # system state, active pins, firmware version and hash 
 dut.toggle_led()         # also enable_led(), disable_led()
 dut.do_reset()           # restart of the firmware
 ```
+**Discovery in the network:** The Ethernet and WiFi transport of the firmware answer a UDP broadcast on port 4243 (`TRANSPORT_ETH_DISCOVERY_PORT`, `TRANSPORT_WIFI_DISCOVERY_PORT`, 0: off) with transport, address, port, MAC address, board ID and hostname. `discover_devices()` sends the request to the broadcast address of each network of the computer and collects the answers (default 1 s). With Ethernet, the W5500 needs socket 2 (1 kB) for it, so the data get at most 8 kB of its buffer.
+
 Names of pins and states of your own firmware are added with `extend_pins_list` and `extend_states_list`. The commands are defined in `api/definitions.py` and correspond to the callbacks of the firmware (`0_firmware/callbacks`).
 
 ## Dashboard
@@ -70,14 +76,14 @@ Names of pins and states of your own firmware are added with `extend_pins_list` 
 ```
 uv run run_api.py                            # --http-port 8081, --no-browser
 ```
-Start it in the project folder (the one with `pyproject.toml`): the profiles (`run_api.json`), the plot layout (`plot_config.json`) and the twin functions (`examples/twin_config.py`) are taken from there.
+Start it in the project folder (the one with `pyproject.toml`, otherwise the working directory): the profiles (`run_api.json`) and the plot layout (`plot_config.json`) are kept there. The twin functions come from the module `examples.twin_config` (`examples/twin_config.py`).
 The left side holds the tabs, the status of the device (state, temperature, runtime since reset, read every second), the control and the log.
-- **Tab Settings:** the USB ports are listed (RP2 devices first, "Search" lists them again), network devices (TCP/UDP with host and port) are saved as profiles in `run_api.json` together with the timeout. The names of the pins and system states come from the API (`extend_pins_list`, `extend_states_list` in your `DeviceAPI`), the dashboard has no settings for them. A profile is loaded with "Load profile", the button "Connect" changes to "Disconnect" while connected.
+- **Tab Settings:** after selecting USB, TCP or UDP, the overview lists the devices found: the serial ports (RP2 devices first) or the devices in the network (discovery, see below). A click takes the port or the address. "Search again" repeats the search. Devices are saved as profiles in `run_api.json` together with the timeout. The names of the pins and system states come from the API (`extend_pins_list`, `extend_states_list` in your `DeviceAPI`), the dashboard has no settings for them. A profile is loaded with "Load profile", the button "Connect" changes to "Disconnect" while connected.
 - **Control:** LED, echo (an integer is sent with `echo_value`, everything else with `echo`), reset.
-- **Tab Device info:** everything of `get_state()` (state, temperature, runtime since reset, system clock, firmware version, `firmware_hash` compared with `version.h` of the build folders in `0_firmware`, `board_id`, active pins), the DAQ streams of the device (head, type, channels, samples, bytes, mode, rate, packet size, CRC, LSL name) and the layout of the processing blocks. "Refresh" reads them again (e.g. after a new firmware).
+- **Tab Device info:** everything of `get_state()` (state, temperature, runtime since reset, system clock, firmware version, `firmware_hash`, `board_id`, active pins), the DAQ streams of the device (head, type, channels, samples, bytes, mode, rate, packet size, CRC, LSL name) and the layout of the processing blocks. "Refresh" reads them again (e.g. after a new firmware).
 - **Tab DAQ:** start and stop of `start_daq()` with LSL, plot windows, recording, processing and C reader as options, the DAQ streams of the device with their LSL names (`stream_names` of `start_daq`) and the layout of the plots in `plot_config.json` (plot grid with titles, empty title = free place, and the channels with stream, channel index, name, unit, colour and plot). The DAQ uses the saved layout from the next start on. While the DAQ runs, the status comes from the system stream of the firmware.
 - **Tab DAQ twin:** the digital twin of the package `twin` with a pipeline of the functions of `examples/twin_config.py`. "Loopback test with the device" runs the flow of `examples/run_twin.py` (test signal, `DeviceLoopback`, twin, `ErrorMonitor`, live plot) and shows the running MAE, "Twin on an LSL stream" processes a stream of the running DAQ (e.g. `data0`).
-- **Tab FPGA:** flashes a bitstream (from `1_fpga/build` or uploaded) with `FlashFPGA` (vendor, start page, erase, check, start of the FPGA afterwards, progress bar), reads the flash information, starts or switches off the FPGA. It needs a firmware with FPGA support.
+- **Tab FPGA:** flashes an uploaded bitstream (`*.bit`, `*.bin`) with `FlashFPGA` (vendor, start page, erase, check, start of the FPGA afterwards, progress bar), reads the flash information, starts or switches off the FPGA. It needs a firmware with FPGA support.
 
 DAQ, twin and FPGA jobs run in own Python processes (the plot windows need the main thread). While a job uses the device (DAQ, loopback test, FPGA), the dashboard releases the connection and connects again afterwards.
 

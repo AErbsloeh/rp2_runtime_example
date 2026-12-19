@@ -109,7 +109,7 @@ def dut():
         pytest.skip("No FPGA declared (DeviceAPI.has_fpga is False)")
     try:
         FlashFPGA(vendor=VENDOR).do_reset()
-        mcu_api = FlashFPGA(vendor=VENDOR, com_name="AUTOCOM")
+        mcu_api = FlashFPGA(vendor=VENDOR, host="auto")
         mcu_api.open()
     except ConnectionError as error:
         pytest.skip(f"No device with FPGA connected: {error}")
