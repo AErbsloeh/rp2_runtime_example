@@ -27,9 +27,10 @@ set(PICO_BOARD pico2 CACHE STRING "Board type")
 option(USE_LOCAL_RUNTIME_LIBRARY "Use local rp2_runtime_library" OFF)
 set(PROGRAM_VERSION "0.1")
 
-# set the transport backend (either usb, wifi or bt, only one radio backend per firmware)
-set(TRANSPORT_BACKEND "usb" CACHE STRING "Transport backend: usb, wifi or bt (Bluetooth Classic SPP)")
-set_property(CACHE TRANSPORT_BACKEND PROPERTY STRINGS usb wifi bt)
+# set the transport backend (either usb, wifi, bt, eth_tcp or eth_udp, only one radio backend per firmware)
+# eth_tcp / eth_udp: Ethernet with the W5500, configuration in transport_eth_config.h
+set(TRANSPORT_BACKEND "usb" CACHE STRING "Transport backend: usb (CDC), wifi, bt (each using RPi Radio Module), bt=Bluetooth Classic SPP), eth_tcp or eth_udp (using Ethernet W5500)")
+set_property(CACHE TRANSPORT_BACKEND PROPERTY STRINGS usb wifi bt eth_tcp eth_udp)
 
 # Pull in Raspberry Pi Pico SDK (must be before project)
 include(pico_sdk_import.cmake)
@@ -108,6 +109,10 @@ elseif(TRANSPORT_BACKEND STREQUAL "wifi")
     target_link_libraries(main hal_transport_wifi)
 elseif(TRANSPORT_BACKEND STREQUAL "bt")
     target_link_libraries(main hal_transport_bt)
+elseif(TRANSPORT_BACKEND STREQUAL "eth_tcp")
+    target_link_libraries(main hal_transport_eth_tcp)
+elseif(TRANSPORT_BACKEND STREQUAL "eth_udp")
+    target_link_libraries(main hal_transport_eth_udp)
 else()
     message(FATAL_ERROR "Unsupported TRANSPORT_BACKEND: ${TRANSPORT_BACKEND}")
 endif()
@@ -152,7 +157,6 @@ target_link_libraries(main
     #dac_ltc2668
     # ---- Include peripherie libraries
     #peri_sd
-    #peri_w5500
     #peri_ws2812
     #peri_oled4440
     #peri_fpga_flash
@@ -199,13 +203,6 @@ if("peri_sd" IN_LIST LINK_LIBS)
     set(PICO_SD_ENABLED ON CACHE BOOL "Enable SD card library" FORCE)
 else()
     set(PICO_SD_ENABLED OFF CACHE BOOL "Disable SD card library" FORCE)
-endif()
-
-if("peri_w5500" IN_LIST LINK_LIBS)
-    set(PICO_W5500_ENABLED ON CACHE BOOL "Enable Ethernet W5500 library" FORCE)
-    add_definitions(-D_WIZCHIP_=W5500)
-else()
-    set(PICO_W5500_ENABLED OFF CACHE BOOL "Disable Ethernet W5500 library")
 endif()
 
 # Add the standard include files to the build
