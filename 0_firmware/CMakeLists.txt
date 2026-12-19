@@ -29,7 +29,7 @@ set(PROGRAM_VERSION "0.1")
 
 # set the transport backend (either usb, wifi, bt, eth_tcp or eth_udp, only one radio backend per firmware)
 # eth_tcp / eth_udp: Ethernet with the W5500, configuration in transport_eth_config.h
-set(TRANSPORT_BACKEND "usb" CACHE STRING "Transport backend: usb (CDC), wifi, bt (each using RPi Radio Module), bt=Bluetooth Classic SPP), eth_tcp or eth_udp (using Ethernet W5500)")
+set(TRANSPORT_BACKEND "usb" CACHE STRING "Transport backend")
 set_property(CACHE TRANSPORT_BACKEND PROPERTY STRINGS usb wifi bt eth_tcp eth_udp)
 
 # Pull in Raspberry Pi Pico SDK (must be before project)
@@ -137,7 +137,7 @@ target_link_libraries(main
     #hal_btspp
     hal_clk
     hal_daq
-    #hal_i2c
+    hal_i2c
     hal_led
     #hal_osc
     #hal_pwm
@@ -160,6 +160,7 @@ target_link_libraries(main
     #peri_sd
     #peri_ws2812
     #peri_oled4440
+    #peri_w5500
     #peri_fpga_flash
     #peri_fpga_spi
     # ---- Include digital potentiometer libraries
@@ -170,6 +171,7 @@ target_link_libraries(main
     #poti_ad5142a
     # ---- Include sensor libraries
     #sens_adxl345_i2c
+    sens_bme680_i2c
     #sens_bmi270_i2c
     #sens_pac193x
     #sens_sht21

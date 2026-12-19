@@ -83,6 +83,8 @@
   th:first-child, td:first-child { text-align: left; }
   th { color: var(--text-secondary); font-weight: 500; }
   .table-wrap { overflow-x: auto; }
+  .rec-table th:nth-child(2), .rec-table td:nth-child(2), .rec-table th:nth-child(3), .rec-table td:nth-child(3),
+  .rec-table th:nth-child(8), .rec-table td:nth-child(8) { text-align: left; }
   #info-streams td:nth-child(2) { text-align: left; } #info-streams ~ * , .table-wrap table thead th:nth-child(2) { text-align: left; }
   .result { margin-top: 8px; font-size: 13px; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; display: flex; gap: 8px; align-items: center; }
   .result:empty { display: none; }
@@ -152,6 +154,18 @@
   table.edit.streams td { text-align: right; } table.edit.streams td:nth-child(1), table.edit.streams td:nth-child(2) { text-align: left; }
   table.edit.streams th { text-align: right; } table.edit.streams th:nth-child(1), table.edit.streams th:nth-child(2) { text-align: left; }
   table.edit.streams input { width: 140px; }
+  .found-head { display: flex; justify-content: space-between; align-items: center; margin: 12px 0 6px; }
+  .found { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; max-height: 260px; overflow: auto; }
+  .found li { border: 1px solid var(--border); border-radius: 8px; padding: 7px 10px; cursor: pointer; display: flex; gap: 10px; align-items: center; }
+  .found li:hover { border-color: var(--text-secondary); }
+  .found li.selected { border-color: var(--s1); outline: 1px solid var(--s1); }
+  .found li.other { opacity: .65; }
+  .found li.empty { cursor: default; border-style: dashed; color: var(--text-secondary); font-size: 13px; }
+  .found.locked li { cursor: default; pointer-events: none; opacity: .6; }
+  .found .grow { flex: 1; min-width: 0; }
+  .found .name { font-weight: 600; overflow-wrap: anywhere; }
+  .found .sub { color: var(--text-secondary); font-size: 12px; overflow-wrap: anywhere; font-variant-numeric: tabular-nums; }
+  .found .tag { font-size: 11px; font-weight: 600; padding: 2px 6px; border-radius: 4px; border: 1px solid var(--border); color: var(--text-secondary); flex: none; }
   .metric { font-size: 22px; font-weight: 600; font-variant-numeric: tabular-nums; }
 </style>
 </head>
@@ -169,6 +183,7 @@
       <button type="button" role="tab" data-tab="device">Device info</button>
       <button type="button" role="tab" data-tab="layout">DAQ</button>
       <button type="button" role="tab" data-tab="twin">DAQ twin</button>
+      <button type="button" role="tab" data-tab="recordings">Recordings</button>
       <button type="button" role="tab" data-tab="fpga">FPGA</button>
     </nav>
 
@@ -233,13 +248,17 @@
           </select>
           <div class="field-error" data-for="transport"></div>
 
+          <div class="found-head">
+            <label style="margin:0">Devices found</label>
+            <button type="button" class="small" id="btn-discover" title="Search the devices of the selected connection again">Search again</button>
+          </div>
+          <ul class="found" id="found-list"></ul>
+          <div class="hint" id="found-hint"></div>
+
           <div id="usb-fields">
-            <label for="com_name">Serial port</label>
-            <div class="inline">
-              <select id="com_name" name="com_name"></select>
-              <button type="button" id="btn-scan" title="Search the USB ports again">Search</button>
-            </div>
-            <div class="field-error" data-for="com_name"></div>
+            <label for="serial_port">Serial port</label>
+            <select id="serial_port" name="serial_port"></select>
+            <div class="field-error" data-for="serial_port"></div>
           </div>
 
           <div id="net-fields" class="hidden">
@@ -283,7 +302,7 @@
           <div class="tile"><div class="k">Runtime since reset</div><div class="v" id="d-runtime">–</div></div>
           <div class="tile"><div class="k">System clock</div><div class="v"><span id="t-clock">–</span><span class="u">MHz</span></div></div>
           <div class="tile"><div class="k">Firmware</div><div class="v" id="t-firmware">–</div></div>
-          <div class="tile"><div class="k">Firmware hash</div><div class="v mono" id="t-hash">–</div><div class="s" id="t-hash-match"></div></div>
+          <div class="tile"><div class="k">Firmware hash</div><div class="v mono" id="t-hash">–</div></div>
           <div class="tile"><div class="k">Board ID</div><div class="v mono" id="t-board">–</div><div class="s"><button class="small hidden" id="btn-copy-id" type="button">Copy</button></div></div>
           <div class="tile"><div class="k">Active pins</div><div class="v" id="t-pins">–</div></div>
         </div>
@@ -433,6 +452,42 @@
       </section>
     </div>
 
+    <!-- ===== tab: Recordings (plots of examples/plot_data.py) -->
+    <div class="panel hidden" data-panel="recordings">
+      <section class="card">
+        <div class="chart-head"><h2>Recordings</h2><button type="button" class="small" id="btn-rec-refresh">Refresh</button></div>
+        <label for="rec-folder" style="margin-top:0">Folder in the project folder</label>
+        <input id="rec-folder" value="runs" spellcheck="false">
+        <ul class="found" id="rec-list"></ul>
+        <div class="hint" id="rec-hint"></div>
+      </section>
+
+      <section class="card">
+        <h2>Streams of the recording</h2>
+        <div class="table-wrap">
+          <table class="rec-table">
+            <thead><tr><th>Plot</th><th>Stream</th><th>Type</th><th>Channels</th><th>Rate</th><th>Samples</th><th>Duration</th><th>Labels</th></tr></thead>
+            <tbody id="rec-streams"><tr><td colspan="8" class="empty-list">Select a recording</td></tr></tbody>
+          </table>
+        </div>
+      </section>
+
+      <section class="card">
+        <div class="chart-head"><h2>Plots</h2><span class="daq-state" id="plot-state"><span class="dot"></span><span>No plot open</span></span></div>
+        <div class="options" id="plot-options">
+          <label><input type="checkbox" data-plot="data" checked> Data over time</label>
+          <label><input type="checkbox" data-plot="histogram"> Histogram of the sampling period</label>
+          <label><input type="checkbox" data-plot="period"> Sampling period over time</label>
+          <label><input type="checkbox" data-plot="drift"> Drift of the timestamps</label>
+          <label><input type="checkbox" data-plot="util"> Utilization (CPU, RAM of the stream util)</label>
+          <label><input type="checkbox" id="plot-logy"> Logarithmic y axis (sampling period, drift)</label>
+        </div>
+        <div class="field-error" id="rec-error"></div>
+        <div class="buttons"><button type="button" class="primary" id="btn-plot">Plot</button></div>
+        <div class="hint">The plots of examples/plot_data.py open in own windows (matplotlib, own Python process, no device needed). A new plot replaces the open windows, "Close plots" closes them.</div>
+      </section>
+    </div>
+
     <!-- ===== tab: FPGA -->
     <div class="panel hidden" data-panel="fpga">
       <section class="card">
@@ -501,23 +556,25 @@ async function get(path) {
 // ---------------------------------------------------------------- devices and form
 function formData() {
   const f = $("form");
-  return { name: f.name.value.trim(), transport: f.transport.value, com_name: f.com_name.value,
-           host: f.host.value.trim(), port: f.port.value.trim(), timeout: f.timeout.value.trim() };
+  const usb = f.transport.value === "usb";  // host: serial port (USB) or IP address / hostname (TCP, UDP)
+  return { name: f.name.value.trim(), transport: f.transport.value, host: usb ? f.serial_port.value : f.host.value.trim(),
+           port: f.port.value.trim(), timeout: f.timeout.value.trim() };
 }
 function fillForm(s) {
   const f = $("form");
   f.name.value = s.name || "";
   f.transport.value = s.transport || "usb";
-  if (s.com_name) ensurePortOption(s.com_name);
-  f.com_name.value = s.com_name || "AUTOCOM";
-  if (s.host !== undefined) f.host.value = s.host;
+  if (f.transport.value === "usb") {
+    if (s.host && s.host !== "auto") ensurePortOption(s.host);
+    f.serial_port.value = s.host || "auto";
+  } else if (s.host !== undefined) f.host.value = s.host;
   if (s.port !== undefined) f.port.value = s.port;
   f.timeout.value = s.timeout ?? 0.1;
   updateTransportFields();
   clearErrors();
 }
 function ensurePortOption(port) {
-  const sel = $("com_name");
+  const sel = $("serial_port");
   if (![...sel.options].some((o) => o.value === port)) sel.add(new Option(port + " (not found)", port));
 }
 function updateTransportFields() {
@@ -532,21 +589,22 @@ function clearErrors() {
 function showErrors(fields) {
   clearErrors();
   for (const [key, text] of Object.entries(fields || {})) {
-    const el = document.querySelector(`.field-error[data-for="${key}"]`);
+    const id = key === "host" && $("transport").value === "usb" ? "serial_port" : key;
+    const el = document.querySelector(`.field-error[data-for="${id}"]`);
     if (el) el.textContent = text;
-    $(key)?.classList.add("invalid");
+    $(id)?.classList.add("invalid");
   }
 }
 
 function renderDevices() {
-  const sel = $("com_name"), current = sel.value;
-  sel.replaceChildren(new Option("Automatic (first RP2 device)", "AUTOCOM"));
+  const sel = $("serial_port"), current = sel.value;
+  sel.replaceChildren(new Option("Automatic (first RP2 device)", "auto"));
   for (const d of devices.usb) sel.add(new Option(d.port + (d.is_rp2 ? " – RP2" : d.description ? " – " + d.description : ""), d.port));
-  sel.value = [...sel.options].some((o) => o.value === current) ? current : "AUTOCOM";
+  sel.value = [...sel.options].some((o) => o.value === current) ? current : "auto";
   const psel = $("profile-select"), pcur = psel.value;
   psel.replaceChildren(new Option(devices.profiles.length ? "– select profile –" : "– no profiles saved –", ""));
   for (const p of devices.profiles) {
-    const target = p.transport === "usb" ? "USB" : `${p.transport.toUpperCase()} ${p.host}:${p.port}`;
+    const target = p.transport === "usb" ? `USB ${p.host}` : `${p.transport.toUpperCase()} ${p.host}:${p.port}`;
     psel.add(new Option(`${p.name} (${target})`, p.name));
   }
   psel.value = devices.profiles.some((p) => p.name === pcur) ? pcur : "";
@@ -558,12 +616,67 @@ function updateProfileButtons() {
   $("btn-delete").disabled = !$("profile-select").value;
 }
 
+// ----- overview of the devices of the selected connection (USB ports or discovery in the network)
+let discoverSeq = 0;
+async function discover() {
+  const transport = $("transport").value, seq = ++discoverSeq;
+  const list = $("found-list");
+  list.replaceChildren(foundEmpty(transport === "usb" ? "Searching the USB ports …" : `Searching ${transport.toUpperCase()} devices in the network …`));
+  $("found-hint").textContent = "";
+  $("btn-discover").disabled = true;
+  try {
+    const r = await get("/api/discover?transport=" + transport);
+    if (seq !== discoverSeq) return;  // the connection was changed in the meantime
+    if (transport === "usb") { devices.usb = r.devices; renderDevices(); }
+    renderFound(transport, r.devices);
+  } catch (e) { if (seq === discoverSeq) list.replaceChildren(foundEmpty("Search failed: " + e.message)); }
+  finally { if (seq === discoverSeq) $("btn-discover").disabled = !!(status && status.connected); }
+}
+function foundEmpty(text) { const li = document.createElement("li"); li.className = "empty"; li.textContent = text; return li; }
+function foundItem(name, sub, tag, selected, onclick) {
+  const li = document.createElement("li");
+  if (selected) li.classList.add("selected");
+  const grow = document.createElement("div"); grow.className = "grow";
+  const n = document.createElement("div"); n.className = "name"; n.textContent = name;
+  const s = document.createElement("div"); s.className = "sub"; s.textContent = sub;
+  grow.append(n, s); li.append(grow);
+  if (tag) { const t = document.createElement("span"); t.className = "tag"; t.textContent = tag; li.append(t); }
+  li.tabIndex = 0; li.onclick = onclick;
+  li.onkeydown = (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); onclick(); } };
+  return li;
+}
+function renderFound(transport, found) {
+  const list = $("found-list"); list.replaceChildren();
+  if (transport === "usb") {
+    if (!found.length) list.append(foundEmpty("No serial port found: is the device plugged in?"));
+    for (const d of found) {
+      const li = foundItem(d.port, [d.description, d.serial && "SN " + d.serial, d.vid_pid].filter(Boolean).join(" · "), d.is_rp2 ? "RP2" : "",
+        $("serial_port").value === d.port, () => { ensurePortOption(d.port); $("serial_port").value = d.port; renderFound(transport, found); });
+      if (!d.is_rp2) li.classList.add("other");
+      list.append(li);
+    }
+    $("found-hint").textContent = "RP2 devices are marked. Automatic (serial port) takes the first RP2 device.";
+  } else {
+    if (!found.length) list.append(foundEmpty(`No ${transport.toUpperCase()} device answered: is the firmware with the backend ${transport === "udp" ? "eth_udp" : "eth_tcp or wifi"} running in this network?`));
+    for (const d of found) {
+      const selected = $("host").value.trim() === d.host && String($("port").value).trim() === String(d.port);
+      list.append(foundItem(d.name || "RP2 device", `${d.host}:${d.port} · ID ${d.board_id.match(/.{1,4}/g).join(" ")} · MAC ${d.mac}`,
+        d.link === "wifi" ? "WiFi" : "Ethernet", selected, () => {
+          $("host").value = d.host; $("port").value = d.port;
+          if (!$("name").value.trim()) $("name").value = d.name;
+          renderFound(transport, found);
+        }));
+    }
+    $("found-hint").textContent = "Search with a UDP broadcast (port 4243) in all networks of this computer. A click takes address and port.";
+  }
+}
+
 async function scan() {
   try { devices = await get("/api/devices"); renderDevices(); } catch (e) { console.error(e); }
 }
 
-$("transport").onchange = updateTransportFields;
-$("btn-scan").onclick = scan;
+$("transport").onchange = () => { updateTransportFields(); discover(); };
+$("btn-discover").onclick = () => discover();
 $("form").onsubmit = async (ev) => {
   ev.preventDefault();
   const btn = $("btn-connect");
@@ -580,7 +693,7 @@ $("form").onsubmit = async (ev) => {
 $("profile-select").onchange = updateProfileButtons;
 $("btn-load").onclick = () => {
   const p = devices.profiles.find((x) => x.name === $("profile-select").value);
-  if (p) fillForm(p);
+  if (p) { fillForm(p); discover(); }
 };
 $("btn-save").onclick = async () => {
   try {
@@ -649,7 +762,8 @@ function renderStatus() {
   btn.textContent = conn ? "Disconnect" : "Connect";
   btn.classList.toggle("primary", !conn);
   // while connected the form shows the settings of the connection, they are changed after disconnecting
-  document.querySelectorAll("#form input, #form select, #btn-scan").forEach((e) => (e.disabled = conn));
+  document.querySelectorAll("#form input, #form select, #btn-discover").forEach((e) => (e.disabled = conn));
+  $("found-list").classList.toggle("locked", conn);
   updateProfileButtons();
   document.querySelectorAll(".needs-idle").forEach((b) => (b.disabled = !conn || !!s.busy));
   renderDaq(s);
@@ -670,21 +784,10 @@ function renderStatus() {
   $("state-time").textContent = !st ? "" : s.daq_running ? (st.source === "lsl" ? `LSL, ${when}` : "waiting for LSL") : when;
   $("state-time").title = s.daq_running ? "While the DAQ runs, the state comes from the system stream of the DAQ" : "Time of the last read";
 
-  const match = $("t-hash-match"); match.replaceChildren();
-  if (st) {
-    const ok = s.build_match && s.build_match.length > 0;
-    const badge = document.createElement("span");
-    badge.className = "badge " + (ok ? "good" : s.builds.length ? "warning" : "neutral");
-    badge.textContent = ok ? "✓" : s.builds.length ? "!" : "i";
-    const text = document.createElement("span");
-    text.textContent = ok ? "matches " + s.build_match.join(", ")
-      : s.builds.length ? "differs from " + s.builds.map((b) => `${b.folder} (${b.hash})`).join(", ") : "no build found in 0_firmware";
-    match.append(badge, text);
-  }
-
   renderDeviceStreams(conn ? s.daq_info : null, conn);
   renderTwin(s);
   renderFpga(s);
+  renderPlot(s);
   markTab("layout", s.daq_running);
   const infoKey = JSON.stringify(conn ? s.daq_info : null);
   if (layout && infoKey !== lastInfoKey) renderLayout();
@@ -782,6 +885,7 @@ function showTab(name) {
   if (location.hash !== "#" + name) history.replaceState(null, "", "#" + name);
   if (name === "layout" && !layout) loadLayout();
   if (name === "fpga") loadBitstreams();
+  if (name === "recordings") loadRecordings();
   if (name === "twin" && !twinFunctions) loadTwinFunctions();
 }
 document.querySelectorAll("[data-tab]").forEach((b) => (b.onclick = () => showTab(b.dataset.tab)));
@@ -1064,9 +1168,9 @@ async function loadBitstreams() {
     const sel = $("fpga-file"), cur = sel.value;
     sel.replaceChildren();
     if (!bitstreams.length) sel.add(new Option("– no bitstream found –", ""));
-    for (const f of bitstreams) sel.add(new Option(`${f.name} (${f.source === "build" ? "1_fpga/build" : "uploaded"}, ${fmt(f.size / 1024, 0)} kB, ${new Date(f.mtime * 1000).toLocaleString("en-GB")})`, f.path));
+    for (const f of bitstreams) sel.add(new Option(`${f.name} (${fmt(f.size / 1024, 0)} kB, ${new Date(f.mtime * 1000).toLocaleString("en-GB")})`, f.path));
     if (bitstreams.some((f) => f.path === cur)) sel.value = cur;
-    $("fpga-files-hint").textContent = `Searched in ${r.build_dir} and the uploaded files.`;
+    $("fpga-files-hint").textContent = bitstreams.length ? "Uploaded bitstreams (kept until the computer restarts)." : "Upload a *.bit or *.bin file first.";
   } catch (e) { $("fpga-error").textContent = e.message; }
 }
 $("btn-fpga-files").onclick = loadBitstreams;
@@ -1127,11 +1231,99 @@ function renderFpga(s) {
   markTab("fpga", running);
 }
 
+// ---------------------------------------------------------------- recordings
+let recFiles = [], recSelected = "", recInfo = null;
+function recFolder() {
+  if (!$("rec-folder").dataset.edited) $("rec-folder").value = $("daq-folder").value.trim() || "runs";  // folder of the DAQ recording
+  return $("rec-folder").value.trim() || "runs";
+}
+async function loadRecordings() {
+  $("rec-error").textContent = "";
+  try {
+    const r = await get("/api/recordings?folder=" + encodeURIComponent(recFolder()));
+    recFiles = r.files;
+    $("rec-hint").textContent = r.files.length ? `${r.files.length} recording(s) in ${r.folder}, the newest first` : `No recordings (*.h5) in ${r.folder}: record with the DAQ (option recording)`;
+    if (!recFiles.some((f) => f.name === recSelected)) { recSelected = recFiles.length ? recFiles[0].name : ""; recInfo = null; }
+    renderRecList();
+    if (recSelected && !recInfo) selectRecording(recSelected);
+    if (!recSelected) renderRecStreams();
+  } catch (e) { recFiles = []; renderRecList(); $("rec-hint").textContent = ""; $("rec-error").textContent = e.message; }
+}
+function renderRecList() {
+  const list = $("rec-list"); list.replaceChildren();
+  if (!recFiles.length) list.append(foundEmpty("No recordings"));
+  for (const f of recFiles) {
+    const when = new Date(f.mtime * 1000).toLocaleString("en-GB");
+    list.append(foundItem(f.name, `${when} · ${fmt(f.size / 1024 / 1024, 2)} MB`, "", f.name === recSelected, () => selectRecording(f.name)));
+  }
+}
+async function selectRecording(name) {
+  recSelected = name; recInfo = null; renderRecList(); renderRecStreams();
+  try {
+    const r = await get(`/api/recordings/info?folder=${encodeURIComponent(recFolder())}&file=${encodeURIComponent(name)}`);
+    if (recSelected === name) { recInfo = r; renderRecStreams(); }
+  } catch (e) { $("rec-error").textContent = e.message; }
+}
+function renderRecStreams() {
+  const body = $("rec-streams"); body.replaceChildren();
+  const empty = (text) => { const tr = document.createElement("tr"); const td = document.createElement("td"); td.colSpan = 8; td.className = "empty-list"; td.textContent = text; tr.append(td); body.append(tr); };
+  if (!recSelected) return empty("Select a recording");
+  if (!recInfo) return empty("Reading " + recSelected + " …");
+  if (!recInfo.streams.length) return empty("No streams in the file");
+  const plottable = recInfo.streams.filter((st) => st.name !== "util" && st.samples >= 3);
+  const first = plottable.find((st) => st.name.startsWith("data")) || plottable[0];
+  for (const st of recInfo.streams) {
+    const tr = document.createElement("tr");
+    const check = document.createElement("input"); check.type = "checkbox"; check.dataset.stream = st.name;
+    check.checked = first && st.name === first.name;
+    check.disabled = st.name === "util";
+    check.title = st.name === "util" ? "Plotted with the option Utilization" : "Plot this stream";
+    const cells = [check, st.name, st.type || "–", st.channels, st.rate ? fmt(st.rate, st.rate < 10 ? 1 : 0) + " Hz" : "–", st.samples.toLocaleString("en-GB"),
+      formatRuntime(st.duration), st.labels.map((l, i) => st.units[i] ? `${l} (${st.units[i]})` : l).join(", ") || "–"];
+    for (const c of cells) { const td = document.createElement("td"); if (c instanceof Node) td.append(c); else td.textContent = c; tr.append(td); }
+    body.append(tr);
+  }
+  const util = $("plot-options").querySelector('[data-plot="util"]');
+  util.disabled = !recInfo.streams.some((st) => st.name === "util");
+  if (util.disabled) util.checked = false;
+}
+$("btn-rec-refresh").onclick = loadRecordings;
+$("rec-folder").oninput = () => ($("rec-folder").dataset.edited = "1");
+$("rec-folder").onchange = () => { recSelected = ""; recInfo = null; loadRecordings(); };
+$("btn-plot").onclick = async () => {
+  const job = status && status.jobs.plot;
+  $("rec-error").textContent = "";
+  try {
+    if (job && job.running && $("btn-plot").dataset.mode === "close") await post("/api/plot/stop");
+    else await post("/api/plot/start", {
+      folder: recFolder(), file: recSelected,
+      streams: [...document.querySelectorAll("#rec-streams [data-stream]")].filter((c) => c.checked).map((c) => c.dataset.stream),
+      plots: [...document.querySelectorAll("#plot-options [data-plot]")].filter((c) => c.checked).map((c) => c.dataset.plot),
+      logy: $("plot-logy").checked });
+  } catch (e) { $("rec-error").textContent = e.message; }
+  refreshStatus();
+};
+function renderPlot(s) {
+  const job = s.jobs.plot, running = !!(job && job.running);
+  const btn = $("btn-plot");
+  const open = running && job.options.file === recSelected;
+  btn.dataset.mode = open ? "close" : "plot";
+  btn.textContent = open ? "Close plots" : running ? "Plot (replaces the open windows)" : "Plot";
+  btn.classList.toggle("primary", !open); btn.classList.toggle("danger", open);
+  btn.disabled = !open && !recSelected;
+  const dot = $("plot-state").firstElementChild, text = $("plot-state").lastElementChild;
+  if (running) { dot.className = "dot good pulse"; text.textContent = `${job.options.file} open for ${formatRuntime(job.duration)}`; }
+  else if (job && job.exit_code) { dot.className = "dot critical"; text.textContent = `ended with an error (exit code ${job.exit_code}), see the log`; }
+  else { dot.className = "dot"; text.textContent = "No plot open"; }
+  markTab("recordings", running);
+}
+
 // ---------------------------------------------------------------- start
 (async () => {
   await scan();
   await refreshStatus();
   if (status && status.settings) fillForm(status.settings);
+  discover();
   loadLayout();
   showTab(location.hash.slice(1));
   setInterval(refreshStatus, 1000);
