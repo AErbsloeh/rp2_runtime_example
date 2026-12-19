@@ -215,15 +215,16 @@ class BasicAPI:
                 ("major", "u1"),
                 ("minor", "u1"),
                 ("hash", "<u4"),
+                ("board_id", "u1", (8,)),
                 ("runtime", "<u8"),
             ]
         )
 
     def get_state(self) -> SystemState:
         """Returning the state of the system
-        :return:    Class SystemState with information about pin state, system state, firmware version and hash and actual runtime of the system
+        :return:    Class SystemState with information about pin state, system state, firmware version and hash, board ID and actual runtime of the system
         """
-        ret = self._write_with_feedback(Commands.GET_CHARAC_STATE, size=23)
+        ret = self._write_with_feedback(Commands.GET_CHARAC_STATE, size=31)
         frame = np.frombuffer(ret, dtype=self._package_system_state)[0]
         return SystemState(
             pins=convert_pin_state(int(frame["pins"]), self._pin_names),
@@ -232,6 +233,7 @@ class BasicAPI:
             clock=10 * int(frame["clock"]),
             firmware=f"{frame['major']}.{frame['minor']}",
             firmware_hash=f"{int(frame['hash']):08x}",
+            board_id=bytes(frame["board_id"]).hex(),
             temp=convert_rp2_temp_value(int(frame["temp"])),
         )
 

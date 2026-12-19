@@ -85,6 +85,8 @@ def test_charac_system(dut: DeviceAPI):
     assert rslt.firmware == "0.1"
     assert len(rslt.firmware_hash) == 8
     int(rslt.firmware_hash, 16)
+    assert len(rslt.board_id) == 16
+    int(rslt.board_id, 16)
     assert 20.0 < rslt.temp < 36.0
 
 

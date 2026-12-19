@@ -152,6 +152,7 @@ class SystemState:
         clock:      Integer with System Clock [kHz]
         firmware:   String with a firmware version on board
         firmware_hash:  String with the hash (8 hex digits) of the C sources of the firmware without comments (version.h)
+        board_id:   String with the unique ID (16 hex digits) of the board (flash chip)
         temp:       Float with temperature [°C] of the board
     """
 
@@ -161,6 +162,7 @@ class SystemState:
     clock: int
     firmware: str
     firmware_hash: str
+    board_id: str
     temp: float
 
 
