@@ -298,6 +298,7 @@
         <div class="chart-head"><h2>System state</h2><div class="inline" style="align-items:center"><button type="button" data-action="refresh" class="small needs-idle" title="Reads the system state and the DAQ streams again from the device (e.g. after a new firmware)">Refresh</button></div></div>
         <div class="tiles">
           <div class="tile"><div class="k">State</div><div class="v" id="d-system">–</div></div>
+          <div class="tile"><div class="k">Last error</div><div class="v" id="d-error">–</div></div>
           <div class="tile"><div class="k">Temperature</div><div class="v"><span id="d-temp">–</span><span class="u">°C</span></div></div>
           <div class="tile"><div class="k">Runtime since reset</div><div class="v" id="d-runtime">–</div></div>
           <div class="tile"><div class="k">System clock</div><div class="v"><span id="t-clock">–</span><span class="u">MHz</span></div></div>
@@ -772,6 +773,7 @@ function renderStatus() {
 
   const st = conn ? s.state : null;
   $("t-system").textContent = $("d-system").textContent = st ? st.system : "–";
+  $("d-error").textContent = st ? (st.error || "–") : "–";
   $("t-temp").textContent = $("d-temp").textContent = st ? fmt(st.temp, 1) : "–";
   $("t-clock").textContent = st ? fmt(st.clock_khz / 1000, 0) : "–";
   $("t-runtime").textContent = $("d-runtime").textContent = st ? formatRuntime(st.runtime) : "–";

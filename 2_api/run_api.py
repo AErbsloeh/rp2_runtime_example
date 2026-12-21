@@ -759,7 +759,7 @@ class Session:
         if self.lost:
             self.add_log("Device answers again", "good")
         self.num_errors, self.lost, self.state_error = 0, False, ""
-        self.state = {"system": state.system, "pins": state.pins, "clock_khz": state.clock, "temp": round(state.temp, 2),
+        self.state = {"system": state.system, "error": state.error, "pins": state.pins, "clock_khz": state.clock, "temp": round(state.temp, 2),
                       "firmware": state.firmware, "firmware_hash": state.firmware_hash, "board_id": state.board_id,
                       "runtime": state.runtime, "time": time.time()}  # fmt: skip
 

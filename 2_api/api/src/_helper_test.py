@@ -7,6 +7,7 @@ from api.src._helper import (
     convert_pin_state,
     convert_rp2_adc_value,
     convert_rp2_temp_value,
+    convert_system_error,
     convert_system_state,
 )
 
@@ -24,6 +25,18 @@ def test_system_states():
     check = ["ERROR", "RESET", "INIT", "IDLE", "TEST", "DAQ"]
     rslt = [convert_system_state(idx, check) for idx in data_in]
     assert rslt == check
+
+
+def test_system_errors():
+    check = ["NOTHING", "DO_RESET", "COM_FAILED"]
+    rslt = [convert_system_error(idx, check) for idx in range(len(check))]
+    assert rslt == check
+
+
+def test_system_error_out_of_range():
+    for error in (-1, 3):
+        with pytest.raises(ValueError, match="error code"):
+            convert_system_error(error, ["NOTHING", "DO_RESET", "COM_FAILED"])
 
 
 def test_adc_rp2_value():
