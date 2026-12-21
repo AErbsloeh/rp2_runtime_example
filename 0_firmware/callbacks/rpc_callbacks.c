@@ -24,7 +24,7 @@ void get_charac_system(void){
     uint16_t temp_raw = rp2_adc_read_raw(&adc_temp);
     uint16_t clk_val = (uint16_t)(clock_get_hz(clk_sys) / 10000);
 
-    char buffer_send[31] = {GET_SYSTEM_STATE};
+    char buffer_send[33] = {GET_SYSTEM_STATE};
     buffer_send[1] = (uint8_t)(get_system_state() >> 0);
     buffer_send[2] = (uint8_t)(get_system_state() >> 8);
     buffer_send[3] = (uint8_t)(clk_val >> 0);
@@ -52,6 +52,9 @@ void get_charac_system(void){
         buffer_send[idx+23] = (uint8_t)runtime;
         runtime >>= 8;
     }
+    /* Last error code (error_code_t) for byte 31 and 32 */
+    buffer_send[31] = (uint8_t)(system_error_code >> 0);
+    buffer_send[32] = (uint8_t)(system_error_code >> 8);
     transport_write(buffer_send, sizeof(buffer_send));
 }
 

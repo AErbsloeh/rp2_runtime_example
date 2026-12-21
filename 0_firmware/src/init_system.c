@@ -7,6 +7,7 @@
 
 
 void reset_pico_mcu(bool wait_until_done){
+    system_error_code = DO_RESET;
     set_system_state(STATE_RESET);
     watchdog_enable(100, 1);
     if(wait_until_done){
@@ -18,6 +19,8 @@ void reset_pico_mcu(bool wait_until_done){
 
 
 bool init_gpio_pico(bool block_com){
+    system_error_code = NOTHING;
+
     // --- Init of transport before CYW43 LED usage on Pico W boards
     transport_init(&rx_buffer);
     if (block_com) {
@@ -28,6 +31,7 @@ bool init_gpio_pico(bool block_com){
     //set_gpio_default_led(LED_PIN_DEFAULT); // Activate only for custom boards (KB2040 -> WS2812, PICO1/2_W -> CYW43)
     set_system_state(STATE_INIT);
     init_default_led();
+    set_state_default_led(false);
 
     // --- Init GPIO + IRQ (Low Level)
     /*gpio_init(BUTTON_BOARD);
@@ -48,6 +52,8 @@ bool init_system(void){
 	// --- Internal ADC
 	if(rp2_adc_init(&adc_temp))
 		num_init_done++;
+    else
+        system_error_code = INIT_ADC_FAILED;
 
     // --- DAQ streams (each with the timer of daq_stream_timers, counted as one device)
     bool daq_init_ok = true;
@@ -56,11 +62,18 @@ bool init_system(void){
     }
     if(daq_init_ok)
         num_init_done++;
+    else
+        system_error_code = INIT_DAQ_FAILED;
 
     // --- Enabling the data processor on core 1
-    if(processing_init(&processing_config))
+    if(processing_init(&processing_config)){
         if(processing_start())
             num_init_done++;
+        else
+            system_error_code = INIT_PROCESSING_FAILED;
+    } else {
+        system_error_code = INIT_PROCESSING_FAILED;
+    }
 
     // --- Blocking Routine if init is not completed
     sleep_ms(1);

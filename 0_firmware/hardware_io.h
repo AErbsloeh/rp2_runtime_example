@@ -16,6 +16,7 @@
 #include "src/user_logic.h"
 
 extern system_state_t system_state;
+extern error_code_t system_error_code;
 // ==================== PIN DEFINITION =====================
 #define BUTTON_BOARD        11
 #define LED_DEFAULT         25
