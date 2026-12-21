@@ -16,6 +16,7 @@ from ._helper import (
     build_crc_excluding_endframe,
     convert_pin_state,
     convert_rp2_temp_value,
+    convert_system_error,
     convert_system_state,
     get_path_to_project,
 )
@@ -52,6 +53,15 @@ class BasicAPI:
     _plot_config: LivePlotterChannelConfig | None = None
     _pin_names: list[str] = ["LED_USER"]
     _state_names: list[str] = ["ERROR", "RESET", "INIT", "IDLE", "TEST", "DAQ"]
+    # Names of error_code_t in src/init_system.h (same order, own error codes of the firmware are added with extend_errors_list)
+    _error_names: list[str] = [
+        "NOTHING",
+        "DO_RESET",
+        "INIT_ADC_FAILED",
+        "INIT_DAQ_FAILED",
+        "INIT_PROCESSING_FAILED",
+        "COM_FAILED",
+    ]
 
     def __init__(
         self,
@@ -103,6 +113,12 @@ class BasicAPI:
         for state in new_states:
             if state not in self._state_names:
                 self._state_names.append(state)
+
+    def extend_errors_list(self, new_errors: list[str]) -> None:
+        """Adding the names of own error codes of the firmware (in the order of error_code_t behind COM_FAILED)"""
+        for error in new_errors:
+            if error not in self._error_names:
+                self._error_names.append(error)
 
     def _write_with_feedback(self, head: Commands, data: int = 0, size: int = 0) -> bytes:
         data = self._device.write_wfb(data=self._device.convert(head, data), size=size)
@@ -198,18 +214,20 @@ class BasicAPI:
                 ("hash", "<u4"),
                 ("board_id", "u1", (8,)),
                 ("runtime", "<u8"),
+                ("error", "<u2"),
             ]
         )
 
     def get_state(self) -> SystemState:
         """Returning the state of the system
-        :return:    Class SystemState with information about pin state, system state, firmware version and hash, board ID and actual runtime of the system
+        :return:    Class SystemState with information about pin state, system state, last error, firmware version and hash, board ID and actual runtime of the system
         """
-        ret = self._write_with_feedback(Commands.GET_CHARAC_STATE, size=31)
+        ret = self._write_with_feedback(Commands.GET_CHARAC_STATE, size=33)
         frame = np.frombuffer(ret, dtype=self._package_system_state)[0]
         return SystemState(
             pins=convert_pin_state(int(frame["pins"]), self._pin_names),
             system=convert_system_state(int(frame["state"]), self._state_names),
+            error=convert_system_error(int(frame["error"]), self._error_names),
             runtime=float(1e-6 * frame["runtime"]),
             clock=10 * int(frame["clock"]),
             firmware=f"{frame['major']}.{frame['minor']}",

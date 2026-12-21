@@ -148,6 +148,7 @@ class SystemState:
     Attributes:
         pins:       String with enabled GPIO pins (selection from MCU)
         system:     String with actual system state
+        error:      String with the last error of the system (error_code_t of the firmware), "NOTHING" without an error
         runtime:    Float with actual execution runtime after last reset [sec.]
         clock:      Integer with System Clock [kHz]
         firmware:   String with a firmware version on board
@@ -158,6 +159,7 @@ class SystemState:
 
     pins: str
     system: str
+    error: str
     runtime: float
     clock: int
     firmware: str
@@ -230,6 +232,17 @@ def convert_system_state(state: int, state_list: list[str]) -> str:
     if not 0 <= state < len(state_list):
         raise ValueError(f"Invalid system state: {state}")
     return state_list[state]
+
+
+def convert_system_error(error: int, error_list: list[str]) -> str:
+    """Function for converting the error code of the system
+    :param error:           Integer with error code (error_code_t) from MCU
+    :param error_list:      List with strings of error code names in right order, defined in the firmware
+    :return:                String with the name of the error code
+    """
+    if not 0 <= error < len(error_list):
+        raise ValueError(f"Invalid error code: {error}")
+    return error_list[error]
 
 
 def convert_rp2_adc_value(raw: int) -> float:

@@ -63,7 +63,7 @@ dut.echo_value(-1234)    # loopback of one signed 24 bit integer (returns the va
 dut.process_data(-1234)  # puts one signed 24 bit integer into the first value of the input block and starts `run_sequential` of the firmware (no response, the result is part of the DAQ stream `data1`, read it with `dut.read_processing_results()`)
 dut.apply_data(np.array([[1], [2]], dtype="<u2"))  # writes a whole input block (layout: `dut.get_processing_layout()`), each transmission has a counter
 dut.process_data()  # hands the applied block to `run_sequential`
-dut.get_state()          # system state, active pins, firmware version and hash of the firmware sources (`firmware_hash`), unique board ID (`board_id`)
+dut.get_state()          # system state, last error (`error`), active pins, firmware version and hash of the firmware sources (`firmware_hash`), unique board ID (`board_id`)
 dut.toggle_led()         # also enable_led(), disable_led()
 dut.do_reset()           # restart of the firmware
 ```
@@ -77,7 +77,7 @@ Names of pins and states of your own firmware are added with `extend_pins_list` 
 uv run run_api.py                            # --http-port 8081, --no-browser
 ```
 Start it in the project folder (the one with `pyproject.toml`, otherwise the working directory): the profiles (`run_api.json`) and the plot layout (`plot_config.json`) are kept there. The twin functions come from the module `examples.twin_config` (`examples/twin_config.py`).
-The left side holds the tabs, the status of the device (state, temperature, runtime since reset, read every second), the control and the log.
+The left side holds the tabs, the status of the device (state, last error, temperature, runtime since reset, read every second), the control and the log.
 - **Tab Settings:** after selecting USB, TCP or UDP, the overview lists the devices found: the serial ports (RP2 devices first) or the devices in the network (discovery, see below). A click takes the port or the address. "Search again" repeats the search. Devices are saved as profiles in `run_api.json` together with the timeout. The names of the pins and system states come from the API (`extend_pins_list`, `extend_states_list` in your `DeviceAPI`), the dashboard has no settings for them. A profile is loaded with "Load profile", the button "Connect" changes to "Disconnect" while connected.
 - **Control:** LED, echo (an integer is sent with `echo_value`, everything else with `echo`), reset.
 - **Tab Device info:** everything of `get_state()` (state, temperature, runtime since reset, system clock, firmware version, `firmware_hash`, `board_id`, active pins), the DAQ streams of the device (head, type, channels, samples, bytes, mode, rate, packet size, CRC, LSL name) and the layout of the processing blocks. "Refresh" reads them again (e.g. after a new firmware).

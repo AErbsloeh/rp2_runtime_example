@@ -81,6 +81,7 @@ def test_bytes_int_conversion(dut: DeviceAPI):
 def test_charac_system(dut: DeviceAPI):
     rslt = dut.get_state()
     assert rslt.system == "IDLE"
+    assert rslt.error == "NOTHING"
     assert rslt.clock in [125000, 150000]
     assert rslt.firmware == "0.1"
     assert len(rslt.firmware_hash) == 8
