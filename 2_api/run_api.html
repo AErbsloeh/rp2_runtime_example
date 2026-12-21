@@ -204,6 +204,7 @@
       </div>
       <div class="buttons">
         <button type="button" data-action="reset" class="needs-idle danger">Reset</button>
+        <button type="button" id="btn-quit" class="danger" title="Disconnect, stop all jobs and end the dashboard">Quit</button>
       </div>
 
       <h3>Echo</h3>
@@ -708,6 +709,20 @@ $("btn-delete").onclick = async () => {
   if (!name || !confirm(`Delete profile "${name}"?`)) return;
   try { const r = await post("/api/profiles/delete", { name }); devices.profiles = r.profiles; renderDevices(); } catch (e) {}
   refreshStatus();
+};
+
+// ---------------------------------------------------------------- quit
+let pollTimer;
+$("btn-quit").onclick = async () => {
+  if (!confirm("Quit the dashboard? The connection is closed and all running jobs are stopped.")) return;
+  $("btn-quit").disabled = true;
+  try { await post("/api/shutdown", { now: true }); } catch (e) { $("btn-quit").disabled = false; return; }
+  clearInterval(pollTimer);
+  document.body.replaceChildren();
+  const msg = document.createElement("p");
+  msg.style.cssText = "margin:3rem auto;max-width:32rem;text-align:center;font:1rem system-ui,sans-serif";
+  msg.textContent = "The dashboard is closed. You can close this tab.";
+  document.body.append(msg);
 };
 
 // ---------------------------------------------------------------- actions
@@ -1328,7 +1343,7 @@ function renderPlot(s) {
   discover();
   loadLayout();
   showTab(location.hash.slice(1));
-  setInterval(refreshStatus, 1000);
+  pollTimer = setInterval(refreshStatus, 1000);
   // closing the tab ends the dashboard (the server waits a few seconds, so a reload does not stop it)
   window.addEventListener("pagehide", () => navigator.sendBeacon("/api/shutdown", new Blob(["{}"], { type: "application/json" })));
 })();

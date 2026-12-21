@@ -33,7 +33,7 @@ If you create a new repo and you want to use the functionalities of this Python 
 ```
 uv add "git+https://github.com/AErbsloeh/rp2_runtime_example.git"
 ```
-The packages `api` and `twin` are installed. The tools for the FPGA design templates (`elasticai-hw-measurements`) are in the dependency group `fpga`, which is not part of the default groups, because it installs PyTorch. Install it with `uv sync --group fpga` if you need the FPGA workflow, in your own project add the package `elasticai-hw-measurements` yourself.
+The packages `api` and `twin` are installed. The tools for the FPGA design templates (`elasticai-hw-measurements`, e.g. `init_project_folder`) are not part of this environment, because they install PyTorch. They are in the own environment of the folder `1_fpga` (`cd 1_fpga && uv sync`), see [`1_fpga/README.md`](../1_fpga/README.md).
 
 ## Quick Start
 Flash the firmware of `0_firmware` on the RP2xxx and run:
@@ -77,7 +77,7 @@ Names of pins and states of your own firmware are added with `extend_pins_list` 
 uv run run_api.py                            # --http-port 8081, --no-browser, --keep-running
 ```
 Start it in the project folder (the one with `pyproject.toml`, otherwise the working directory): the profiles (`run_api.json`) and the plot layout (`plot_config.json`) are kept there. The twin functions come from the module `examples.twin_config` (`examples/twin_config.py`).
-The left side holds the tabs, the status of the device (state, last error, temperature, runtime since reset, read every second), the control and the log.
+The left side holds the tabs, the status of the device (state, last error, temperature, runtime since reset, read every second), the control (LED, reset, quit the dashboard) and the log.
 - **Tab Settings:** after selecting USB, TCP or UDP, the overview lists the devices found: the serial ports (RP2 devices first) or the devices in the network (discovery, see below). A click takes the port or the address. "Search again" repeats the search. Devices are saved as profiles in `run_api.json` together with the timeout. The names of the pins and system states come from the API (`extend_pins_list`, `extend_states_list` in your `DeviceAPI`), the dashboard has no settings for them. A profile is loaded with "Load profile", the button "Connect" changes to "Disconnect" while connected.
 - **Control:** LED, echo (an integer is sent with `echo_value`, everything else with `echo`), reset.
 - **Tab Device info:** everything of `get_state()` (state, temperature, runtime since reset, system clock, firmware version, `firmware_hash`, `board_id`, active pins), the DAQ streams of the device (head, type, channels, samples, bytes, mode, rate, packet size, CRC, LSL name) and the layout of the processing blocks. "Refresh" reads them again (e.g. after a new firmware).
