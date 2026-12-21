@@ -11,7 +11,9 @@ main thread of their process. While a job uses the device, the dashboard release
 afterwards. Profiles (run_api.json) and plot layout (plot_config.json) are in the project folder (folder with
 pyproject.toml, otherwise the working directory, like start_daq()).
 
-Usage: uv run run_api.py [--http-port 8081] [--no-browser]   (installed package: run_api)
+Closing the browser tab ends the dashboard and releases the terminal (disable with --keep-running).
+
+Usage: uv run run_api.py [--http-port 8081] [--no-browser] [--keep-running]   (installed package: run_api)
 """
 
 import argparse
@@ -1081,8 +1083,34 @@ def twin_functions(_query: dict) -> dict:
                                          "can_end": can_end_pipeline(func)} for name, func in functions.items()]}  # fmt: skip
 
 
+SHUTDOWN_DELAY_SEC = 3.0  # grace time: a reload of the page (or a second tab) cancels the shutdown
+SHUTDOWN = {"enabled": True, "server": None, "timer": None}
+
+
+def cancel_shutdown() -> None:
+    timer = SHUTDOWN["timer"]
+    if timer is not None:
+        timer.cancel()
+        SHUTDOWN["timer"] = None
+
+
+def request_shutdown(_data: dict) -> dict:
+    """The browser tab was closed: stops the dashboard after a short time, if no page asks for the status again"""
+    if SHUTDOWN["enabled"] and SHUTDOWN["server"] is not None:
+        cancel_shutdown()
+        SHUTDOWN["timer"] = threading.Timer(SHUTDOWN_DELAY_SEC, SHUTDOWN["server"].shutdown)
+        SHUTDOWN["timer"].daemon = True
+        SHUTDOWN["timer"].start()
+    return {"ok": True}
+
+
+def status(_query: dict) -> dict:
+    cancel_shutdown()  # an open page asks for the status every second
+    return SESSION.status()
+
+
 GET_ROUTES = {
-    "/api/status": lambda q: SESSION.status(),
+    "/api/status": status,
     "/api/devices": lambda q: {"usb": list_usb_devices(), "profiles": load_profiles()},
     "/api/discover": discover,
     "/api/layout": lambda q: load_layout() | {"path": str(LAYOUT_FILE)},
@@ -1097,6 +1125,7 @@ GET_ROUTES = {
 POST_ROUTES = {
     "/api/connect": connect,
     "/api/disconnect": lambda d: SESSION.disconnect() or {"ok": True},
+    "/api/shutdown": request_shutdown,
     "/api/profiles/save": save_profile,
     "/api/profiles/delete": delete_profile,
     "/api/action": lambda d: {"ok": True, "message": SESSION.run(SESSION.action, str(d.get("name", "")))},
@@ -1185,6 +1214,9 @@ def main() -> None:
         "--http-port", type=int, default=8081, help="Port of the dashboard (default 8081)"
     )
     parser.add_argument("--no-browser", action="store_true", help="Do not open the browser")
+    parser.add_argument(
+        "--keep-running", action="store_true", help="Keep the dashboard running after the browser tab is closed"
+    )
     parser.add_argument("--worker", metavar="JSON", help=argparse.SUPPRESS)
     args = parser.parse_args()
     if args.worker:
@@ -1192,8 +1224,9 @@ def main() -> None:
 
     SESSION = Session()
     server = ThreadingHTTPServer(("127.0.0.1", args.http_port), Handler)
+    SHUTDOWN["enabled"], SHUTDOWN["server"] = not args.keep_running, server
     url = f"http://localhost:{args.http_port}"
-    print(f"Dashboard: {url}  (stop with Ctrl+C)")
+    print(f"Dashboard: {url}  (stop with Ctrl+C{'' if args.keep_running else ' or by closing the browser tab'})")
     if not args.no_browser:
         threading.Timer(0.5, webbrowser.open, args=(url,)).start()
     try:
@@ -1201,9 +1234,11 @@ def main() -> None:
     except KeyboardInterrupt:
         pass
     finally:
+        cancel_shutdown()
         SESSION.disconnect(quiet=True)
         SESSION.stop_all_jobs()
         server.server_close()
+        print("Dashboard closed")
 
 
 if __name__ == "__main__":

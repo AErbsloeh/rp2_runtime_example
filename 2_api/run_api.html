@@ -1329,6 +1329,8 @@ function renderPlot(s) {
   loadLayout();
   showTab(location.hash.slice(1));
   setInterval(refreshStatus, 1000);
+  // closing the tab ends the dashboard (the server waits a few seconds, so a reload does not stop it)
+  window.addEventListener("pagehide", () => navigator.sendBeacon("/api/shutdown", new Blob(["{}"], { type: "application/json" })));
 })();
 </script>
 </body>

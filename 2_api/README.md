@@ -74,7 +74,7 @@ Names of pins and states of your own firmware are added with `extend_pins_list` 
 ## Dashboard
 `run_api.py` (with `run_api.html`) is the main file for the user: it uses the API in the browser (http://localhost:8081). It is part of the built package and installed there as command `run_api`.
 ```
-uv run run_api.py                            # --http-port 8081, --no-browser
+uv run run_api.py                            # --http-port 8081, --no-browser, --keep-running
 ```
 Start it in the project folder (the one with `pyproject.toml`, otherwise the working directory): the profiles (`run_api.json`) and the plot layout (`plot_config.json`) are kept there. The twin functions come from the module `examples.twin_config` (`examples/twin_config.py`).
 The left side holds the tabs, the status of the device (state, last error, temperature, runtime since reset, read every second), the control and the log.
