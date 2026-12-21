@@ -1094,9 +1094,12 @@ def cancel_shutdown() -> None:
         SHUTDOWN["timer"] = None
 
 
-def request_shutdown(_data: dict) -> dict:
-    """The browser tab was closed: stops the dashboard after a short time, if no page asks for the status again"""
-    if SHUTDOWN["enabled"] and SHUTDOWN["server"] is not None:
+def request_shutdown(data: dict) -> dict:
+    """Button "Quit": stops the dashboard at once. Otherwise the browser tab was closed: stops the dashboard after a
+    short time, if no page asks for the status again (not with --keep-running)"""
+    if data.get("now") and SHUTDOWN["server"] is not None:
+        threading.Timer(0.5, SHUTDOWN["server"].shutdown).start()  # the answer is sent before
+    elif SHUTDOWN["enabled"] and SHUTDOWN["server"] is not None:
         cancel_shutdown()
         SHUTDOWN["timer"] = threading.Timer(SHUTDOWN_DELAY_SEC, SHUTDOWN["server"].shutdown)
         SHUTDOWN["timer"].daemon = True
@@ -1215,7 +1218,9 @@ def main() -> None:
     )
     parser.add_argument("--no-browser", action="store_true", help="Do not open the browser")
     parser.add_argument(
-        "--keep-running", action="store_true", help="Keep the dashboard running after the browser tab is closed"
+        "--keep-running",
+        action="store_true",
+        help="Keep the dashboard running after the browser tab is closed",
     )
     parser.add_argument("--worker", metavar="JSON", help=argparse.SUPPRESS)
     args = parser.parse_args()
@@ -1226,7 +1231,9 @@ def main() -> None:
     server = ThreadingHTTPServer(("127.0.0.1", args.http_port), Handler)
     SHUTDOWN["enabled"], SHUTDOWN["server"] = not args.keep_running, server
     url = f"http://localhost:{args.http_port}"
-    print(f"Dashboard: {url}  (stop with Ctrl+C{'' if args.keep_running else ' or by closing the browser tab'})")
+    print(
+        f"Dashboard: {url}  (stop with Ctrl+C{'' if args.keep_running else ' or by closing the browser tab'})"
+    )
     if not args.no_browser:
         threading.Timer(0.5, webbrowser.open, args=(url,)).start()
     try:
