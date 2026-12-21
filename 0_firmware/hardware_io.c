@@ -3,6 +3,7 @@
 
 
 system_state_t system_state = STATE_ERROR;
+error_code_t system_error_code = NOTHING;
 // ==================== I2C DEFINITION =====================
 /*i2c_rp2_t i2c_mod = {
 	.pin_sda = PICO_DEFAULT_I2C_SDA_PIN,

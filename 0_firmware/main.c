@@ -26,6 +26,7 @@ int main(){
             valid_rpc &= apply_fpga_callback(&rx_buffer);
         #endif
         if (!valid_rpc){
+            system_error_code = COM_FAILED;
             set_system_state(STATE_ERROR);
         }
         // Sending DAQ data

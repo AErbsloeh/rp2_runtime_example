@@ -19,6 +19,21 @@ typedef enum{
 } system_state_t;
 
 
+/*! \brief Enum struct for defining suitable error codes (last error of the system, sent with the system state)
+*   The order has to match the list of names in the Python API (BasicAPI._error_names). Own codes of a project are added
+*   behind COM_FAILED (before ERROR_COUNT); the Python API gets their names with extend_errors_list()
+*/
+typedef enum {
+    NOTHING = 0,
+    DO_RESET,
+    INIT_ADC_FAILED,
+    INIT_DAQ_FAILED,
+    INIT_PROCESSING_FAILED,
+    COM_FAILED,
+    ERROR_COUNT     // Just for getting the number of error codes, not an actual error
+} error_code_t;
+
+
 /*! \brief Function for resetting the Pico MCU
 * \param wait_until_done    Boolean for waiting routine until reset is done
 */
