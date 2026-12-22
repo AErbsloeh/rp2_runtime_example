@@ -2,8 +2,8 @@ import cocotb
 import pytest
 from cocotb.clock import Clock
 from cocotb.triggers import FallingEdge
-from elasticai.creator.testing import eai_testbench
 from elasticai.fpga_testing import get_path_to_project
+from elasticai.fpga_testing.simulation.cocotb_pytest import eai_testbench
 
 
 @cocotb.test()

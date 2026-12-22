@@ -1,11 +1,10 @@
 from shutil import rmtree
 
-from elasticai.creator.file_generation import find_project_root
+from elasticai.fpga_testing import get_path_to_project
 
-pytest_plugins = ["elasticai.creator.testing.cocotb_pytest"]
 
-SIMULATION_FOLDER = "build_test"
+pytest_plugins = ["elasticai.fpga_testing.simulation.cocotb_pytest"]
 
 
 def pytest_sessionstart(session):
-    rmtree(find_project_root() / SIMULATION_FOLDER, ignore_errors=True)
+    rmtree(get_path_to_project() / "build_test", ignore_errors=True)
