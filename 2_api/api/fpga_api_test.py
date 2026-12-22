@@ -103,6 +103,21 @@ def test_flash_fpga_requires_declared_fpga(monkeypatch):
         FlashFPGA(vendor=VENDOR)
 
 
+def test_transfer_sends_one_frame_with_each_call(fake_dut, monkeypatch):
+    sent = []
+    monkeypatch.setattr(
+        fake_dut, "fpga_send_data", lambda frame: sent.append(frame) or frame, raising=False
+    )
+
+    assert fake_dut.transfer(bytes(range(6))) == bytes(range(6))
+    assert sent == [b"\x00\x01\x02", b"\x03\x04\x05"]
+
+
+def test_transfer_rejects_incomplete_frames(fake_dut):
+    with pytest.raises(ValueError, match="frames with 3 bytes"):
+        fake_dut.transfer(b"\x00\x01")
+
+
 @pytest.fixture(scope="module")
 def dut():
     if not DeviceAPI.has_fpga:
