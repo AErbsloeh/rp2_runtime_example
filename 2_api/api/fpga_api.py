@@ -344,3 +344,22 @@ class FlashFPGA(DeviceAPI):
             data=int.from_bytes(bytes=data, byteorder="big", signed=False),
             size=1 + num_bytes_frame,
         )
+
+    # --- With open() and close() of the device, is_active and transfer() make this class a handler for
+    # --- InterfaceRunner of elasticai.fpga_testing (on-device tests of the FPGA design)
+    @property
+    def is_active(self) -> bool:
+        """Checking if the communication to the device is open
+        :return:    True if the communication is open, False otherwise
+        """
+        return self.is_com_port_active
+
+    def transfer(self, data: bytes) -> bytes:
+        """Sending several frames of the SPI middleware, the firmware transfers one frame with each call
+        :param data:    Bytes with complete frames
+        :return:        Bytes with the data from the FPGA (same number as sent)
+        """
+        size = (sum(self._num_spi_middleware) + 7) // 8
+        if len(data) % size:
+            raise ValueError(f"The data has to consist of frames with {size} bytes")
+        return b"".join(self.fpga_send_data(data[i : i + size]) for i in range(0, len(data), size))
