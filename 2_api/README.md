@@ -10,7 +10,7 @@ Host side of the RP2xxx runtime template. It talks to the firmware in `0_firmwar
 | C reader (optional)    | Reading, decoding and pushing the DAQ packets into LSL in a C thread (`api/c_reader`), for high data rates                                                      | `DeviceAPI.start_daq(use_c_reader=True)`                            |
 | Live plot              | PyQtGraph plot with freely arranged channels, configured in code or by a JSON file                                                                        | `setup_live_plotter`, `add_plot_channel`, `save/load_plotconfigs_*` |
 | Recording and analysis | HDF5 recording incl. CPU/RAM utilisation of the host, reading and evaluating the files                                                                    | `DataAPI`, `examples/plot_data.py`                                  |
-| FPGA (optional)        | Design templates, flashing of bitstreams, power/program/reset control, LED and data exchange over an SPI middleware                                       | `FlashFPGA`, `elasticai.fpga_testing`                               |
+| FPGA (optional)        | Design templates, flashing of bitstreams, power/program/reset control, LED and data exchange over an SPI middleware                                       | `DeviceAPI`, `FlashFPGA`, `elasticai.fpga_testing`                  |
 | Digital twin           | Software model of the measurement chain: processes an LSL stream, records it, plots input against output                                                  | `twin`                                                              |
 
 ## Installation Guide
@@ -33,7 +33,7 @@ If you create a new repo and you want to use the functionalities of this Python 
 ```
 uv add "git+https://github.com/AErbsloeh/rp2_runtime_example.git"
 ```
-The packages `api` and `twin` are installed. The tools for the FPGA design templates (`elasticai-hw-measurements`, e.g. `init_project_folder`) are not part of this environment, because they install PyTorch. They are in the own environment of the folder `1_fpga` (`cd 1_fpga && uv sync`), see [`1_fpga/README.md`](../1_fpga/README.md).
+The packages `api` and `twin` are installed. The package `elasticai-hw-measurements` is part of this environment, `DeviceAPI` uses its protocol of the FPGA (`VerilogProtocol`). The design templates of the package (e.g. `init_project_folder`) are used in the folder `1_fpga` with its own environment (`cd 1_fpga && uv sync`), see [`1_fpga/README.md`](../1_fpga/README.md).
 
 ## Quick Start
 Flash the firmware of `0_firmware` on the RP2xxx and run:
@@ -127,7 +127,7 @@ data = data_api.get_data("data0")         # StreamRecording: time, data, samplin
 `examples/plot_data.py` shows plots of the transient, the sampling time, its drift and the host utilisation.
 
 ## FPGA Support (optional)
-The runtime can program and control an FPGA connected to the MCU (flash, power, program and reset lines, SPI middleware). Enabling it in the firmware, the design templates and the usage of `FlashFPGA` are described in [`../1_fpga/README.md`](../1_fpga/README.md). In short: declare the FPGA with `DeviceAPI.has_fpga = True` before creating the interface, then use `FlashFPGA` (`examples/use_fpga.py` shows the complete workflow).
+The runtime can program and control an FPGA connected to the MCU (flash, power, program and reset lines, SPI middleware). Enabling it in the firmware and the design templates are described in [`../1_fpga/README.md`](../1_fpga/README.md). `DeviceAPI` offers everything to use a flashed FPGA (power, program and logic reset, LED, data transfer, DUTs), `FlashFPGA` only writes, checks and erases the flash. The developer of the device declares the FPGA with `_has_fpga = True` in `DeviceAPI` (`api/mcu_api.py`). `examples/use_fpga.py` shows the complete workflow.
 
 ## Digital Twin
 The package `twin` is a software model of the measurement chain behind the device (e.g. DAC → amplifier → filter → ADC). It receives the data of an LSL stream (from the `DeviceAPI`, e.g. `data0`, or any other source), sends it through a pipeline of your functions and publishes the result as new LSL stream.

@@ -69,7 +69,7 @@ class BasicAPI:
         host: str = "auto",
         port: int = 4242,
         timeout: float = 0.1,
-    ) -> None:
+    ):
         """Interface class for handling with a custom DAQ device
         :param transport:   String with transport backend: "usb", "tcp" (WiFi or Ethernet, "wifi" is the same) or "udp" (Ethernet)
         :param host:        String with the device: serial port for USB (e.g. "COM3", "/dev/cu.usbmodem1101"), IP address or
@@ -94,7 +94,7 @@ class BasicAPI:
         self._daq_streams = dict()
         self._daq_dtypes = dict()
         self._last_idx = dict()
-        if self.is_com_port_active:
+        if self.is_active:
             self._device.close()
         self._device.open()
         self._stop_stale_daq()
@@ -120,13 +120,14 @@ class BasicAPI:
             if error not in self._error_names:
                 self._error_names.append(error)
 
-    def _write_with_feedback(self, head: Commands, data: int = 0, size: int = 0) -> bytes:
-        data = self._device.write_wfb(data=self._device.convert(head, data), size=size)
-        if data[0] != head:
-            raise ValueError(f"Get: {data.hex(' ')}")
-        return data[1:]
+    def _write_with_feedback(self, head: int, data: int = 0, size: int = 0) -> bytes:
+        """Sending a command (a value of Commands or CommandsFPGA) and returning the answer behind its head byte"""
+        ret = self._device.write_wfb(data=self._device.convert(head, data), size=size)
+        if ret[0] != head:
+            raise ValueError(f"Get: {ret.hex(' ')}")
+        return ret[1:]
 
-    def _write_without_feedback(self, head: Commands, data: int = 0) -> None:
+    def _write_without_feedback(self, head: int, data: int = 0) -> None:
         self._device.write(
             data=self._device.convert(head, data),
         )
@@ -145,7 +146,7 @@ class BasicAPI:
         return self._device.total_num_bytes
 
     @property
-    def is_com_port_active(self) -> bool:
+    def is_active(self) -> bool:
         """Boolean for checking if serial communication is open and used"""
         return self._device.is_open
 
@@ -259,10 +260,10 @@ class BasicAPI:
         :param sampling_rate:   Float with sampling rate [Hz]
         :return:                None
         """
-        sampling_limits = [0, 10e3]
-        if not sampling_limits[0] < sampling_rate < sampling_limits[1]:
+        sampling_limits = [1, 10e3]  # the device gets whole Hz, a value below 1 Hz would be sent as 0
+        if not sampling_limits[0] <= sampling_rate < sampling_limits[1]:
             raise ValueError(
-                f"Sampling rate cannot be smaller than [{sampling_limits[0], sampling_limits[1]}] Hz"
+                f"Sampling rate has to be in [{sampling_limits[0]}, {sampling_limits[1]:.0f}) Hz"
             )
         self._write_without_feedback(Commands.SET_PERIOD_DAQ, int(sampling_rate))
 

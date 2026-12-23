@@ -1,20 +1,35 @@
 from pathlib import Path
+from time import sleep
+from typing import cast
 
 import numpy as np
+from elasticai.fpga_testing import ConfigurationDUT, VerilogProtocol
+from elasticai.fpga_testing.verilog_protocol import BITWIDTH_HEADER
 
-from .definitions import Commands, DaqDataType
+from .definitions import Commands, CommandsFPGA, DaqDataType
 from .src._basic_api import BasicAPI
 from .src._helper import (
     DataAcquisitionConfig,
     get_path_to_project,
 )
+from .src._live_visualize import LivePlotterChannelConfig
 
-DEFAULT_PLOT_CONFIG = Path("plot_config.json")
+NO_FPGA_MESSAGE = (
+    "No FPGA is declared: set _has_fpga = True in DeviceAPI (api/mcu_api.py) if an FPGA is connected"
+)
 
 
 class DeviceAPI(BasicAPI):
-    has_fpga: bool = False
+    _has_fpga: bool = False  # set to True by the developer of the device if an FPGA is connected
+    _protocol = VerilogProtocol(bitwidth_data=16, bitwidth_adr=6)  # frame of spi_middleware.v
     __daq_config: DataAcquisitionConfig
+
+    @property
+    def has_fpga(self) -> bool:
+        """Checking if the device has an FPGA (set with _has_fpga by the developer of the device)
+        :return:    True if an FPGA is connected to the microcontroller
+        """
+        return self._has_fpga
 
     def apply_data(self, data: bytes | bytearray | np.ndarray) -> None:
         """Writing data into the input block of the embedded processing (command APPLY_DATA, no response)
@@ -26,7 +41,8 @@ class DeviceAPI(BasicAPI):
         :param data:    Bytes or array with the content of the input block
         """
         if isinstance(data, np.ndarray):
-            raw = np.ascontiguousarray(data.astype(data.dtype.newbyteorder("<"))).tobytes()
+            little_endian: np.dtype = data.dtype.newbyteorder("<")
+            raw = np.ascontiguousarray(data, dtype=little_endian).tobytes()
         else:
             raw = bytes(data)
         num_payload = self._num_bytes_data - 1
@@ -118,7 +134,7 @@ class DeviceAPI(BasicAPI):
         self.__daq_config = daq_configs[0]
         if do_plot:
             if self._ensure_plot_config(
-                DEFAULT_PLOT_CONFIG, lambda: self._setup_default_plot_layout(do_process)
+                Path("plot_config.json"), lambda: self._setup_default_plot_layout(do_process)
             ):
                 streams = self._build_streams(stream_names, daq_configs)
         default_filt = self._build_stream_descriptions(["filt"], daq_configs[:1])[0]
@@ -203,7 +219,8 @@ class DeviceAPI(BasicAPI):
         self._write_without_feedback(Commands.START_DAQ)
 
         if do_plot:
-            self._threads.lsl_plot_stream(plot_config=self._plot_config, window_length=window_sec)
+            plot_config = cast(LivePlotterChannelConfig, self._plot_config)  # set by _ensure_plot_config
+            self._threads.lsl_plot_stream(plot_config=plot_config, window_length=window_sec)
 
     def _setup_default_plot_layout(self, do_process: bool) -> None:
         self.setup_live_plotter(plot_titles=[["plot1", "plot2"], [None, "plot3"]])
@@ -250,3 +267,129 @@ class DeviceAPI(BasicAPI):
             dat = [(65535 - data[0]), data[1]]
             data_out.append(dat)
         return data_out
+
+    # ---------------------------------------------------------------- FPGA (only for devices with has_fpga)
+    # With open() and close() of the device, is_active and transfer() make this class a handler for
+    # InterfaceRunner of elasticai.fpga_testing (on-device tests of the FPGA design)
+    def _check_fpga(self) -> None:
+        if not self.has_fpga:
+            raise RuntimeError(NO_FPGA_MESSAGE)
+
+    def set_fpga_power_state(self, state: bool) -> None:
+        """Setting the power state of the FPGA
+        :param state:    Boolean value with the state of the FPGA (true = enabled, false = disabled)
+        :return:        None
+        """
+        self._check_fpga()
+        self._write_without_feedback(CommandsFPGA.FPGA_POWER_STATE, int(state))
+        sleep(0.5)
+
+    def fpga_do_program_reset(self) -> None:
+        """Resetting the FPGA program state
+        :return:    None
+        """
+        self._check_fpga()
+        self._write_without_feedback(CommandsFPGA.FPGA_PROGRAM_CYCLE, 0)
+        sleep(2)
+
+    def fpga_do_logic_reset(self, num_iterations: int = 1) -> None:
+        """Do logic reset of the FPGA content
+        :param num_iterations:      Integer with the number of iterations of the reset
+        :return:                    None
+        """
+        self._check_fpga()
+        if num_iterations < 1 or num_iterations > 255:
+            raise ValueError("Number of iterations must be greater than [0, 256)!")
+        self._write_without_feedback(CommandsFPGA.FPGA_LOGIC_RESET, num_iterations)
+        sleep(0.1)
+
+    def fpga_toggle_led(self) -> None:
+        """Toggling the LED of the FPGA
+        :return:    None
+        """
+        self._check_fpga()
+        self.fpga_send_data(self._protocol.toggle_led())
+
+    def fpga_control_led(self, state: bool) -> None:
+        """Controlling the LED of the FPGA
+        :param:     State of the LED
+        :return:    None
+        """
+        self._check_fpga()
+        self.fpga_send_data(self._protocol.set_led(state))
+
+    def fpga_send_data(self, data: bytes) -> bytes:
+        """Instruction to send data from host computer to the FPGA and return data.
+        :param data:    Bytes with data content to the FPGA
+        :return:        Bytes with data from the FPGA
+        """
+        self._check_fpga()
+        num_bytes = self._protocol.num_bytes
+        if max(len(data), num_bytes) > self._num_bytes_data:
+            raise ValueError(f"A frame to the FPGA can have at most {self._num_bytes_data} bytes")
+        answer = self._write_with_feedback(
+            head=CommandsFPGA.FPGA_RXTX_DATA,
+            data=int.from_bytes(bytes=data, byteorder="big", signed=False),
+            size=1 + self._num_bytes_data,  # the firmware always sends all bytes back
+        )
+        return answer[:num_bytes]  # the answer of the FPGA comes first
+
+    def transfer(self, data: bytes) -> bytes:
+        """Sending several frames of the SPI middleware, the firmware transfers one frame with each call
+        :param data:    Bytes with complete frames
+        :return:        Bytes with the data from the FPGA (same number as sent)
+        """
+        if len(data) % self._protocol.num_bytes:
+            raise ValueError(f"The data has to consist of frames with {self._protocol.num_bytes} bytes")
+        return b"".join(self.fpga_send_data(frame) for frame in self._protocol.split(data))
+
+    def fpga_select_dut(self, index: int) -> None:
+        """Selecting the DUT (device under test) of the FPGA design, 0 = no DUT, 1 = first DUT (e.g. echo)
+        :param index:   Integer with the number of the DUT
+        :return:        None
+        """
+        self.fpga_send_data(self._protocol.select_dut(index))
+
+    def fpga_write_data(self, adr: int, data: int) -> None:
+        """Writing data into the selected DUT (the DUT takes it with fpga_start_test())
+        :param adr:     Integer with the address in the DUT
+        :param data:    Integer with the data (unsigned)
+        :return:        None
+        """
+        self.fpga_send_data(self._protocol.write(adr, data))
+
+    def fpga_start_test(self) -> None:
+        """Starting the selected DUT with the written data (trigger)
+        :return:    None
+        """
+        self.fpga_send_data(self._protocol.trigger())
+
+    def fpga_read_data(self, adr: int) -> int:
+        """Reading the output of the selected DUT
+        :param adr:     Integer with the address in the DUT
+        :return:        Integer with the data (unsigned)
+        """
+        return self._protocol.parse(self._fpga_request(self._protocol.read(adr)))
+
+    def fpga_read_header(self) -> ConfigurationDUT:
+        """Reading the header information of the selected DUT (ID, type, number and bitwidth of inputs and outputs)
+        :return:    ConfigurationDUT of elasticai.fpga_testing
+        """
+        words = range(BITWIDTH_HEADER // self._protocol.bitwidth_data)
+        answers = b"".join(self._fpga_request(self._protocol.header(adr)) for adr in reversed(words))
+        # decode_header() expects the answer to header_request(), which has two frames in front of the header words
+        return self._protocol.decode_header(bytes(2 * self._protocol.num_bytes) + answers)
+
+    def _fpga_request(self, frame: bytes) -> bytes:
+        """Sending a request and getting its answer with a second transmission without any effect
+        :param frame:   Bytes of a read or header frame
+        :return:        Bytes of the answer frame
+        """
+        self.fpga_send_data(frame)
+        answer = self.fpga_send_data(self._protocol.empty())
+        shift = self._protocol.bitwidth_data  # the answer repeats command and address of the request
+        if int.from_bytes(answer, "big") >> shift != int.from_bytes(frame, "big") >> shift:
+            raise RuntimeError(
+                f"Wrong answer of the FPGA middleware: {answer.hex()} (request {frame.hex()})"
+            )
+        return answer

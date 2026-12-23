@@ -50,7 +50,7 @@ class DataAPI:
         :param path2data:   Path or string with path to the folder in which data is saved
         :return:            None
         """
-        path = Path(path2data) if type(path2data) == str else path2data
+        path = Path(path2data)
         self.__logger = getLogger(__name__)
         self.__overview = sorted(
             (file.absolute() for file in path.glob("*.h5")), key=lambda file: file.name

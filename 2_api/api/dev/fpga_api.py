@@ -5,18 +5,22 @@ from time import sleep
 import numpy as np
 from tqdm import tqdm
 
-from .definitions import BitstreamVendor
-from .definitions import CommandsFPGA as Commands
-from .mcu_api import DeviceAPI
-from .src._helper import FlashInfos
-from .src.bin_build import BitstreamReader
+from api.src._helper import FlashInfos
+from api.src.bin_build import BitstreamReader
+
+from ..definitions import BitstreamVendor
+from ..definitions import CommandsFPGA as Commands
+from ..mcu_api import NO_FPGA_MESSAGE, DeviceAPI
 
 
 class FlashFPGA(DeviceAPI):
+    """Writing the bitstream into the flash of the FPGA. Everything to use a flashed FPGA (power, resets, LED, data
+    transfer, DUTs) is part of DeviceAPI
+    """
+
     __logger: Logger
     _num_bytes_head: int
     _num_bytes_data: int
-    _num_spi_middleware: tuple[int, int, int] = (2, 6, 16)  # (CMD, ADR, DATA) in bits
     _fpga_vendor: BitstreamVendor
 
     def __init__(
@@ -34,10 +38,8 @@ class FlashFPGA(DeviceAPI):
         :param port:        Integer with port for the TCP or UDP transport
         :param timeout:     Floating value with timeout for the communication [Default, not during DAQ]
         """
-        if not DeviceAPI.has_fpga:
-            raise RuntimeError(
-                "No FPGA is declared: set has_fpga = True in DeviceAPI if an FPGA is connected"
-            )
+        if not self.has_fpga:
+            raise RuntimeError(NO_FPGA_MESSAGE)
 
         super().__init__(transport=transport, host=host, port=port, timeout=timeout)
         if isinstance(vendor, str):
@@ -45,7 +47,6 @@ class FlashFPGA(DeviceAPI):
         else:
             self._fpga_vendor = vendor
         self.__logger = getLogger(__name__)
-        self.extend_pins_list([])
         self.extend_states_list(["FLASHING", "ERASE_FLASH"])
 
         self.__init_fpga()
@@ -274,92 +275,3 @@ class FlashFPGA(DeviceAPI):
         :return:        None
         """
         self._write_without_feedback(Commands.FPGA_PROGRAM_STATE, int(state))
-
-    def fpga_do_program_reset(self) -> None:
-        """Resetting the FPGA program state
-        :return:    None
-        """
-        self._write_without_feedback(Commands.FPGA_PROGRAM_CYCLE, 0)
-        sleep(2)
-
-    def set_fpga_power_state(self, state: bool) -> None:
-        """Setting the power state of the FPGA
-        :param state:    Boolean value with the state of the FPGA (true = enabled, false = disabled)
-        :return:        None
-        """
-        self._write_without_feedback(Commands.FPGA_POWER_STATE, int(state))
-        sleep(0.5)
-
-    def fpga_do_logic_reset(self, num_iterations: int = 1) -> None:
-        """Do logic reset of the FPGA content
-        :param num_iterations:      Integer with the number of iterations of the reset
-        :return:                    None
-        """
-        if num_iterations < 1 or num_iterations > 255:
-            raise ValueError("Number of iterations must be greater than [0, 256)!")
-        self._write_without_feedback(Commands.FPGA_LOGIC_RESET, num_iterations)
-        sleep(0.1)
-
-    def _convert_raw_into_middleware(self, cmd: int, adr: int, data: int) -> int:
-        """Packing cmd/adr/data into the SPI frame of the middleware
-        Frame: [CMD | ADR | DATA] (MSB first), widths from self._num_spi_middleware
-        :param cmd:     Integer with the command
-        :param adr:     Integer with the address
-        :param data:    Integer with the data
-        :return:        Integer with the complete frame
-        """
-        bits_cmd, bits_adr, bits_data = self._num_spi_middleware
-        for name, val, width in (
-            ("cmd", cmd, bits_cmd),
-            ("adr", adr, bits_adr),
-            ("data", data, bits_data),
-        ):
-            if not 0 <= val < 2**width:
-                raise ValueError(f"{name} must be in [0, {2**width}) ({width} bit)")
-        return (cmd << (bits_adr + bits_data)) | (adr << bits_data) | data
-
-    def fpga_toggle_led(self) -> None:
-        """Toggling the LED of the FPGA
-        :return:    None
-        """
-        data = self._convert_raw_into_middleware(cmd=0, adr=8, data=0)
-        self._write_without_feedback(Commands.FPGA_TOGGLE_LED, data=data)
-
-    def fpga_control_led(self, state: bool) -> None:
-        """Controlling the LED of the FPGA
-        :param:     State of the LED
-        :return:    None
-        """
-        data = self._convert_raw_into_middleware(cmd=0, adr=4, data=int(state))
-        self._write_without_feedback(Commands.FPGA_TOGGLE_LED, data=data)
-
-    def fpga_send_data(self, data: bytes) -> bytes:
-        """Instruction to send data from host computer to the FPGA and return data.
-        :param data:    Bytes with data content to the FPGA
-        :return:        Bytes with data from the FPGA
-        """
-        num_bytes_frame = (sum(self._num_spi_middleware) + 7) // 8
-        return self._write_with_feedback(
-            head=Commands.FPGA_RXTX_DATA,
-            data=int.from_bytes(bytes=data, byteorder="big", signed=False),
-            size=1 + num_bytes_frame,
-        )
-
-    # --- With open() and close() of the device, is_active and transfer() make this class a handler for
-    # --- InterfaceRunner of elasticai.fpga_testing (on-device tests of the FPGA design)
-    @property
-    def is_active(self) -> bool:
-        """Checking if the communication to the device is open
-        :return:    True if the communication is open, False otherwise
-        """
-        return self.is_com_port_active
-
-    def transfer(self, data: bytes) -> bytes:
-        """Sending several frames of the SPI middleware, the firmware transfers one frame with each call
-        :param data:    Bytes with complete frames
-        :return:        Bytes with the data from the FPGA (same number as sent)
-        """
-        size = (sum(self._num_spi_middleware) + 7) // 8
-        if len(data) % size:
-            raise ValueError(f"The data has to consist of frames with {size} bytes")
-        return b"".join(self.fpga_send_data(data[i : i + size]) for i in range(0, len(data), size))
