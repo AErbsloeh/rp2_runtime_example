@@ -7,8 +7,8 @@
 
 
 // ======================== FLASH / FPGA CMDS ==========================
-static fpga_flash_t *flash_config = &flash_env5;
-static fpga_logic_t *fpga_config = &fpga_env5;
+static fpga_flash_t *flash_config = &flash_custom;
+static fpga_logic_t *fpga_config = &fpga_custom;
 
 
 void flash_init_phase(void){
@@ -102,13 +102,10 @@ void get_flash_starting_address(void){
 
 
 void read_flash_data(void){
-    flash_read_data_from_buffer(flash_config);
-
-    char buffer_send[1 + flash_config->flash_data.position_max];
+    const size_t length = flash_config->flash_data.position_max;
+    char buffer_send[1 + length];
     buffer_send[0] = FLASH_READ_DATA;
-    for(size_t idx = 0; idx < flash_config->flash_data.position_max; idx++){
-        buffer_send[1 + idx] = (uint8_t)(flash_config->flash_data.data[idx]);
-    }
+    flash_read_data(flash_config, flash_config->flash_data.address, (uint8_t*)&buffer_send[1], length);
     transport_write(buffer_send, sizeof(buffer_send));
 }
 
@@ -151,22 +148,10 @@ void fpga_logic_do_reset(char* buffer, size_t length){
 }
 
 
-void fpga_control_led(char* buffer, size_t length){
-    uint8_t data_rx0[3] = {0};
-    uint8_t data_tx0[3] = {buffer[1], 0x00, buffer[length-1]};
-    fpga_logic_send_data(fpga_config, data_tx0, data_rx0);
-}
+void fpga_logic_rxtx(char* buffer){
+    char buffer_send[1 + NUM_BYTES_COM_DATA] = {FPGA_RXTX_DATA};
 
-
-void fpga_logic_rxtx_data(char* buffer){
-    uint8_t data_rx0[3] = {0};
-    uint8_t data_tx0[3] = {buffer[1], buffer[2], buffer[3]};
-
-    fpga_logic_send_data(fpga_config, data_tx0, data_rx0);
-    char buffer_send[1 + sizeof(data_rx0)] = {FPGA_RXTX_DATA};
-    for(size_t idx = 0; idx < sizeof(data_rx0); idx++){
-        buffer_send[1 + idx] = (uint8_t)(data_rx0[idx]);
-    }
+    fpga_logic_send_data(fpga_config, (uint8_t*)&buffer[1], (uint8_t*)&buffer_send[1], NUM_BYTES_COM_DATA);
     transport_write(buffer_send, sizeof(buffer_send));
 }
 
@@ -192,8 +177,7 @@ bool apply_fpga_callback(transport_rx_buffer_t *data){
             case FPGA_PROGRAM_CYCLE:    fpga_program_do_cycle();                                break;
             case FPGA_POWER_STATE:      fpga_set_power_state(buffer, data->length);             break;
             case FPGA_LOGIC_RESET:      fpga_logic_do_reset(buffer, data->length);              break;
-            case FPGA_CONTROL_LED:      fpga_control_led(buffer, data->length);                 break;
-            case FPGA_RXTX_DATA:        fpga_logic_rxtx_data(buffer);                           break;
+            case FPGA_RXTX_DATA:        fpga_logic_rxtx(buffer);                                break;
             default:                    valid_state = false;                                    break;        
         }  
         data->ready = false;

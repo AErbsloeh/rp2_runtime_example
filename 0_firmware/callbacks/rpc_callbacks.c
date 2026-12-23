@@ -134,6 +134,9 @@ void stop_daq(void){
 
 void update_period_daq(char* buffer, size_t length){
     float new_sampling_rate_hz = (buffer[length-2] << 8) | (buffer[length-1] << 0);
+    if(new_sampling_rate_hz < 1.0f){
+        return;
+    }
     int64_t new_rate_us = (float)-1000000 / new_sampling_rate_hz;
     daq_update_sampling_rate(&tmr_daq0_hndl, new_rate_us);
 }

@@ -22,7 +22,6 @@ typedef enum {
     FPGA_PROGRAM_CYCLE,
     FPGA_POWER_STATE,
     FPGA_LOGIC_RESET,
-    FPGA_CONTROL_LED,
     FPGA_RXTX_DATA,
 } fpga_cmd_t;
 

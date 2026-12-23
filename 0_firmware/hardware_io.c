@@ -39,7 +39,7 @@ error_code_t system_error_code = NOTHING;
     .init_done = false
 };
 
-fpga_flash_t flash_env5 = {
+fpga_flash_t flash_custom = {
     .spi = &spi_fpga,
     .gpio_csn = 1,
     .gpio_progb = 12,
@@ -52,9 +52,8 @@ fpga_flash_t flash_env5 = {
     .block_size = 4096 * 8
 };
 
-fpga_logic_t fpga_env5 = {
+fpga_logic_t fpga_custom = {
     .spi = &spi_fpga,
-    .number_bytes = 3,
     .gpio_csn = 5,
     .gpio_rstn = 6,
     .gpio_rdy = 7,
@@ -62,8 +61,8 @@ fpga_logic_t fpga_env5 = {
 };
 
 fpga_spi_shared_t fpga_bus = {
-    .flash = &flash_env5,
-    .logic = &fpga_env5,
+    .flash = &flash_custom,
+    .logic = &fpga_custom,
     .fspi_khz_flash = 48000,
     .fspi_khz_logic = 1000,
     .attached = false
@@ -83,8 +82,8 @@ rp2_adc_t adc_temp = {
 // --- USB PROTOCOL
 transport_rx_buffer_t rx_buffer = {
 	.ready = false,
-	.length = 4,
-	.position = 3,
+	.length = NUM_BYTES_COM_DATA + 1,
+	.position = NUM_BYTES_COM_DATA,
     .data = NULL
 };  
 

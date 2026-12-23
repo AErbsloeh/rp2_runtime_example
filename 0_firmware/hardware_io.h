@@ -17,6 +17,7 @@
 
 extern system_state_t system_state;
 extern error_code_t system_error_code;
+
 // ==================== PIN DEFINITION =====================
 #define BUTTON_BOARD        11
 #define LED_DEFAULT         25
@@ -34,10 +35,10 @@ extern error_code_t system_error_code;
 //#include "peri/fpga/flash.h"
 //#include "peri/fpga/logic.h"
 //#include "peri/fpga/fpga_spi_shared.h"
-//extern spi_rp2_t spi_fpga;            //!< SPI bus on the configuration pins of the FPGA (flash programming and logic access)
-//extern fpga_flash_t flash_env5;       //!< FPGA flash: programming of the bitstream (FPGA in reset)
-//extern fpga_logic_t fpga_env5;        //!< FPGA logic: SPI middleware for the data exchange (FPGA configured, flash deselected)
-//extern fpga_spi_shared_t fpga_bus;    //!< Shared bus: attaches the pins to the logic and releases them for the flash
+//extern spi_rp2_t spi_fpga;            
+//extern fpga_flash_t flash_custom;      
+//extern fpga_logic_t fpga_custom;       
+//extern fpga_spi_shared_t fpga_bus;   
 
 
 // ================ PICO/SYSTEM DEFINITION =================
@@ -45,6 +46,7 @@ extern error_code_t system_error_code;
 extern rp2_adc_t adc_temp;
 
 // --- USB Communication
+#define NUM_BYTES_COM_DATA  3 
 extern transport_rx_buffer_t rx_buffer;
 
 // --- DAQ Sampling

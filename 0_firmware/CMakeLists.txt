@@ -162,7 +162,7 @@ target_link_libraries(main
     #peri_oled4440
     #peri_w5500
     #peri_fpga_flash
-    #peri_fpga_spi
+    #peri_fpga_logic
     # ---- Include digital potentiometer libraries
     #poti_ad526x   
     #poti_ad528x
@@ -191,7 +191,7 @@ else()
     set(PICO_BTSTACK_ENABLED OFF CACHE BOOL "Disable Bluetooth SPP HAL library" FORCE)
 endif()
 
-if(("peri_fpga_spi" IN_LIST LINK_LIBS) OR ("peri_fpga_flash" IN_LIST LINK_LIBS))
+if(("peri_fpga_logic" IN_LIST LINK_LIBS) OR ("peri_fpga_flash" IN_LIST LINK_LIBS))
     target_compile_definitions(main PRIVATE ADD_FPGA_SUPPORT)
     target_sources(main PRIVATE callbacks/fpga_callbacks.c)
 endif()
