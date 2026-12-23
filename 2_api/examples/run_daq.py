@@ -1,5 +1,5 @@
 from api import DeviceAPI
-from logging import basicConfig, DEBUG, INFO
+from logging import basicConfig, INFO
 
 
 if __name__ == "__main__":

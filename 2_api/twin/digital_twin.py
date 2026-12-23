@@ -7,23 +7,58 @@ from typing import get_args, get_origin, get_type_hints
 import numpy as np
 from pylsl import resolve_bypred
 
-from api.src._helper import get_path_to_project
-from api.src._live_visualize import build_comparison_plot_config
-from api.src._lsl import ThreadLSL, numpy_to_lsl_format
+from api._basics.daq.live_visualize import ChannelConfig, LivePlotterChannelConfig
+from api._basics.daq.lsl import ThreadLSL, numpy_to_lsl_format
+from api._basics.helper import get_path_to_project
 
 TWIN_OUTPUT_STREAM = "DigitalTwinOutput"
+CURVE_COLORS = ("r", "b", "g", "m", "c", "y")
+
+
+def build_comparison_plot_config(
+    rows: list[tuple[str, str, str]], num_channels: int
+) -> LivePlotterChannelConfig:
+    """Plot configuration to compare streams: one row per stream, one column per channel
+    :param rows:            (LSL stream name, label, unit) for each row
+    :param num_channels:    Number of channels of each stream
+    """
+    if not rows:
+        raise ValueError("At least one stream is needed for plotting")
+    if num_channels < 1:
+        raise ValueError("At least one channel is needed for plotting")
+    labels = [label for _, label, _ in rows]
+    if len(set(labels)) != len(labels):
+        raise ValueError("Labels of the rows must differ")
+
+    plot_title: list[list[str | None]] = [
+        [f"{label} CH{idx}" for idx in range(num_channels)] for label in labels
+    ]
+    channel_configs = [
+        ChannelConfig(
+            lsl_stream_name=stream,
+            channel_name=f"{label} CH{idx}",
+            channel_unit=unit,
+            curve_color=CURVE_COLORS[idx % len(CURVE_COLORS)],
+            position=(row, idx),
+            stream_channel_idx=idx,
+        )
+        for row, (stream, label, unit) in enumerate(rows)
+        for idx in range(num_channels)
+    ]
+    return LivePlotterChannelConfig(plot_title=plot_title, channel_configs=channel_configs)
 
 
 @dataclass
 class DigitalTwinConfig:
-    """Configuration dataclass for the DigitalTwin
+    """Configuration of the DigitalTwin
+
     Args:
-        pipeline (list[Callable]): List of processing functions to be applied to the incoming data. Each function gets the output of the previous one. It is important that the output of the last function in the pipeline is a NumPy array, and that this function is annotated with a return type (e.g. -> np.ndarray[np.float32]) for the DigitalTwin to determine the output data type. The number of channels must not be changed by the pipeline
-        lsl_layer_name_datasource (str): Name of the LSL stream to connect to for receiving data
-        output_stream_name (str): Name of the LSL stream with the processed data
-        save_h5 (bool): Flag indicating whether to record the processed stream into an H5 file (same format as the recordings of the DeviceAPI)
-        path2save (Path | str | None): Folder for the H5 file, default is the folder "runs" of the project
-        num_samples (int): Number of samples of one processing step (chunk size), a smaller value reduces the latency
+        pipeline (list[Callable]): Processing functions, the last one needs a NumPy return annotation
+        lsl_layer_name_datasource (str): LSL stream with the input data
+        output_stream_name (str): LSL stream with the processed data
+        save_h5 (bool): Record the processed stream into a H5 file
+        path2save (Path | str | None): Folder of the H5 file, default: runs
+        num_samples (int): Chunk size of one processing step
     """
 
     pipeline: list[Callable]
@@ -35,21 +70,13 @@ class DigitalTwinConfig:
 
 
 class DigitalTwin:
-    _config: DigitalTwinConfig  # Configuration for the digital twin
-    _threads: ThreadLSL  # Handler for the LSL threads (processing and recording), the same as used by the DeviceAPI
-    _output_dtype: type  # Data type of the processed data, extracted from the annotation of the last pipeline function
-    _is_running: bool  # Flag to indicate whether the digital twin is currently running
+    _config: DigitalTwinConfig
+    _threads: ThreadLSL
+    _output_dtype: type
+    _is_running: bool
 
     def __init__(self, config: DigitalTwinConfig) -> None:
-        """Loading configuration and preparing the digital twin. The LSL streams are connected during start()
-
-        Args:
-            config (DigitalTwinConfig): Configuration object containing the necessary settings for the digital twin
-
-        Raises:
-            ValueError: If the pipeline is empty
-            TypeError: If the last function of the pipeline is not annotated with a NumPy array as return type
-        """
+        """Preparing the digital twin, the LSL streams are connected by start()"""
         if not config.pipeline:
             raise ValueError("The pipeline needs at least one function")
         self._config = config
@@ -74,7 +101,6 @@ class DigitalTwin:
         self._threads.register(
             func=self._threads.lsl_process_stream,
             args=(
-                0,
                 self.source_stream_name,
                 self.output_stream_name,
                 self._config.num_samples,
@@ -88,7 +114,6 @@ class DigitalTwin:
             self._threads.register(
                 func=self._threads.lsl_record_stream,
                 args=(
-                    1,
                     [self.output_stream_name],
                     get_path_to_project("runs") if path2save is None else path2save,
                 ),
@@ -102,25 +127,14 @@ class DigitalTwin:
         self._is_running = True
 
     def wait(self, time_sec: float) -> None:
-        """Waiting while the digital twin is running and raising errors of the threads (e.g. source stream not found)
-
-        Args:
-            time_sec (float): Time to wait in seconds
-        """
+        """Waiting while the twin runs and raising errors of its threads"""
         self._threads.wait_for_seconds(time_sec)
 
     def process(self, data: np.ndarray) -> np.ndarray:
-        """Processing a whole array with the pipeline without LSL (offline), chunk by chunk with `num_samples` like the running twin does.
-        The functions of the pipeline keep their state (e.g. filters), so call it once per run or create a new twin
+        """Processing an array offline, chunk by chunk like the running twin
 
         Args:
-            data (np.ndarray): Samples as [samples] (one channel) or [samples, channels]
-
-        Raises:
-            ValueError: If the array has no samples
-
-        Returns:
-            np.ndarray: Processed samples as [samples, channels] with the output data type of the pipeline
+            data (np.ndarray): [samples] or [samples, channels]
         """
         values = np.asarray(data)
         if values.ndim == 1:
@@ -143,15 +157,12 @@ class DigitalTwin:
         error_streams: list[tuple[str, str, str]] | None = None,
         title_info: Callable[[], str] | None = None,
     ) -> None:
-        """Open the live plot with the source stream in the first row and the processed stream after the extra streams and the error streams in the last rows (one column per channel). This call blocks until the plot window is closed
+        """Live plot of source and processed stream, blocks until the window is closed
 
         Args:
-            window_sec (float, optional): Window length in seconds. Defaults to 10.0
-            source_unit (str, optional): Unit of the source data. Defaults to "LSB"
-            twin_unit (str, optional): Unit of the processed data. Defaults to "LSB"
-            extra_streams (list, optional): Further LSL streams with the same channels (e.g. data returned from the device) as rows between source and twin, each entry is (LSL stream name, label of the row, unit). Defaults to None
-            title_info (Callable, optional): Function with a text for the title of the window next to the runtime (e.g. the running MAE of the `ErrorMonitor`). Defaults to None
-            error_streams (list, optional): Further LSL streams with the same channels (e.g. the error between device and twin from the `ErrorMonitor`) as rows below the twin, each entry is (LSL stream name, label of the row, unit). Defaults to None
+            extra_streams (list, optional): (stream, label, unit) of rows between source and twin
+            error_streams (list, optional): (stream, label, unit) of rows below the twin
+            title_info (Callable, optional): Text for the window title
         """
         streams = resolve_bypred(predicate=f"name='{self.source_stream_name}'", minimum=1, timeout=10.0)
         if not streams:
@@ -177,14 +188,7 @@ class DigitalTwin:
         self._is_running = False
 
     def _process_chunk(self, chunk: list) -> list:
-        """Apply the pipeline on one chunk of the source stream
-
-        Args:
-            chunk (list): Chunk with the data of the source stream, [samples][channels]
-
-        Returns:
-            list: Processed chunk, [samples][channels]
-        """
+        """Applying the pipeline on one chunk [samples][channels]"""
         data = np.asarray(chunk)
         for func in self._config.pipeline:
             data = func(data)
@@ -198,17 +202,7 @@ class DigitalTwin:
 
     @staticmethod
     def _format_output_pipeline(pipeline_function: Callable) -> type:
-        """Determine the output data type of the given function
-
-        Args:
-            pipeline_function (callable): Function for which to determine the ouput data type
-
-        Raises:
-            TypeError: If the output type of the function is not a NumPy array or is not properly annotated with a return type
-
-        Returns:
-            type: The output data type of the function, extracted from its return type annotation
-        """
+        """Output data type from the return annotation of the function"""
         return_type = get_type_hints(pipeline_function).get("return")
 
         if get_origin(return_type) is not np.ndarray:

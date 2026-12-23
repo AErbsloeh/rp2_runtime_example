@@ -8,18 +8,7 @@ import numpy as np
 
 @dataclass(frozen=True)
 class StreamRecording:
-    """Data class with recorded transient data
-    Attributes:
-        sampling_rate:  Float with defined sampling rate [Hz]
-        num_channels:   Integer with number of channels
-        time:           Numpy array with timestamps [sec]
-        data:           Numpy array with raw data
-        file:           String with path to file
-        type:           Type of data, e.g. "sensor" or "utilization"
-        units:          List with string of unit information, like "%", "V"
-        label:          List with string name / label of each channel
-        layout:         Layout information with where is each electrode device
-    """
+    """Recorded transient data"""
 
     sampling_rate: float
     num_channels: int
@@ -43,12 +32,11 @@ class StreamRecording:
 class DataAPI:
     __overview: list[Path]
     __logger: Logger
-    __file: Path
+    __file: Path | None = None
 
     def __init__(self, path2data: Path | str) -> None:
         """Class for loading and processing the measured DAQ data
         :param path2data:   Path or string with path to the folder in which data is saved
-        :return:            None
         """
         path = Path(path2data)
         self.__logger = getLogger(__name__)
@@ -59,7 +47,7 @@ class DataAPI:
     @property
     def get_overview_files(self) -> list[Path]:
         """Returning a list with data files in the folder"""
-        return [file for file in self.__overview]
+        return list(self.__overview)
 
     @property
     def is_utilization_available(self) -> bool:
@@ -71,37 +59,39 @@ class DataAPI:
         else:
             return True
 
+    @property
+    def __selected(self) -> Path:
+        if self.__file is None:
+            raise ValueError("Please select a file first!")
+        return self.__file
+
     def get_overview_datatypes(self) -> list[str]:
         """Get a list with available datatypes to load from file"""
-        if not self.__file:
-            raise ValueError("Please select a file first!")
-        with h5py.File(self.__file, "r") as f:
-            overview = [type.split("_")[0] for type in f.keys() if "_data" in type]
-            f.close()
-        return overview
+        with h5py.File(self.__selected, "r") as f:
+            return [key.removesuffix("_data") for key in f.keys() if key.endswith("_data")]
 
     def select_file(self, file_number: int) -> None:
         """Selecting file by number for processing
         :param file_number: Integer with number of the file
-        :return:            None
         """
         if not self.get_overview_files:
             raise ValueError(f"No files available at : {self.__overview}")
-        if file_number > len(self.get_overview_files):
+        num_files = len(self.get_overview_files)
+        if not -num_files <= file_number < num_files:
             raise ValueError(f"Only {len(self.get_overview_files)} files are available")
         self.__file = self.get_overview_files[file_number]
         self.__logger.info(f"Read file: {self.__file}")
 
     def get_file_name(self) -> str:
         """Returning the data file name of the corresponding use case"""
-        return str(self.__file.name)
+        return self.__selected.name
 
     def get_path2file(self) -> str:
         """Returning the path to the data file"""
-        return str(self.__file)
+        return str(self.__selected)
 
     def __read_data_file(self, name: str) -> StreamRecording:
-        with h5py.File(self.__file, "r") as f:
+        with h5py.File(self.__selected, "r") as f:
             self.__logger.info(f"Datasets in file: {list(f.keys())}")
             self.__logger.info(f"Meta info: {list(f.attrs.keys())}")
 
@@ -116,7 +106,6 @@ class DataAPI:
                 label=f[f"{name}_data"].attrs["label"],
                 layout=f[f"{name}_data"].attrs["layout"],
             )
-            f.close()
         return data
 
     def get_data(self, name: str) -> StreamRecording:
@@ -124,10 +113,8 @@ class DataAPI:
         :param name:    Name of the dataset subset, available in the file
         :return:        Class RawRecording with information, timestamps and raw data
         """
-        if not self.__file:
-            raise ValueError("Please select a file first!")
         if name not in self.get_overview_datatypes():
-            raise ValueError(f"Dataset with {name} is not available ({self.get_overview_datatypes()}")
+            raise ValueError(f"Dataset with {name} is not available ({self.get_overview_datatypes()})")
         return self.__read_data_file(name)
 
     def get_utilization(self) -> StreamRecording:

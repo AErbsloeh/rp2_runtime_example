@@ -301,20 +301,21 @@ wheels = [
 
 [[package]]
 name = "elasticai-hw-measurements"
-version = "0.7.2"
-source = { git = "https://github.com/es-ude/elastic-ai.hw-measurements.git?branch=main#8bf9732e778568d0612e5ffa6e7f024685256b89" }
+version = "0.7.3.dev2+g2ca7136ef"
+source = { git = "https://github.com/es-ude/elastic-ai.hw-measurements.git?branch=main#2ca7136ef0adad3a1aba74cef38675592f4a1ebc" }
 dependencies = [
-    { name = "cocotb" },
     { name = "h5py" },
     { name = "matplotlib" },
     { name = "numpy" },
     { name = "pyserial" },
-    { name = "pyvisa" },
-    { name = "pyvisa-py" },
     { name = "pyyaml" },
-    { name = "rsinstrument" },
     { name = "scipy" },
     { name = "tqdm" },
+]
+
+[package.optional-dependencies]
+simulation = [
+    { name = "cocotb" },
 ]
 
 [[package]]
@@ -877,31 +878,6 @@ wheels = [
 ]
 
 [[package]]
-name = "pyvisa"
-version = "1.16.2"
-source = { registry = "https://pypi.org/simple" }
-dependencies = [
-    { name = "typing-extensions" },
-]
-sdist = { url = "https://files.pythonhosted.org/packages/13/72/a50adff945e66f2161a44b243970f809de19152a2e7da0473ae8ff96d642/pyvisa-1.16.2.tar.gz", hash = "sha256:75beb93eeafe20a50be5726fa4e3a645948c93d86819f9c1f8c542efa4085a38", size = 238729, upload-time = "2026-02-27T12:14:08.54Z" }
-wheels = [
-    { url = "https://files.pythonhosted.org/packages/e4/a9/776da4f397003cca093659524c3526590522f81b642936838428c11274e6/pyvisa-1.16.2-py3-none-any.whl", hash = "sha256:54f034adafd3e8d1858d57cdafec64e920444f4b84b31c9fd17487fbad0a197a", size = 181413, upload-time = "2026-02-27T12:14:07.301Z" },
-]
-
-[[package]]
-name = "pyvisa-py"
-version = "0.8.1"
-source = { registry = "https://pypi.org/simple" }
-dependencies = [
-    { name = "pyvisa" },
-    { name = "typing-extensions" },
-]
-sdist = { url = "https://files.pythonhosted.org/packages/55/8d/0f1af2b39feca8868d0692a2c5d0c47f4ad559a051fb678c441fe1e99536/pyvisa_py-0.8.1.tar.gz", hash = "sha256:db53d3219d971d16b8f7c764a93e08475875063635b9ad8ea3c988439833ccdd", size = 102061, upload-time = "2025-09-04T20:48:21.639Z" }
-wheels = [
-    { url = "https://files.pythonhosted.org/packages/70/0b/06ccf917ce30d78d75e452d0afc89236b1d384b776c5c33d75c8cc55fbe7/pyvisa_py-0.8.1-py3-none-any.whl", hash = "sha256:31208a2933c1793b4e829ba5f07d265b83f280668df440ee7ee6ac505dea4ee9", size = 82206, upload-time = "2025-09-04T20:48:20.13Z" },
-]
-
-[[package]]
 name = "pyyaml"
 version = "6.0.4"
 source = { registry = "https://pypi.org/simple" }
@@ -970,7 +946,7 @@ name = "rp2-runtime-fpga"
 version = "0.0.1"
 source = { virtual = "." }
 dependencies = [
-    { name = "elasticai-hw-measurements" },
+    { name = "elasticai-hw-measurements", extra = ["simulation"] },
 ]
 
 [package.dev-dependencies]
@@ -990,7 +966,7 @@ test = [
 ]
 
 [package.metadata]
-requires-dist = [{ name = "elasticai-hw-measurements", git = "https://github.com/es-ude/elastic-ai.hw-measurements.git?branch=main" }]
+requires-dist = [{ name = "elasticai-hw-measurements", extras = ["simulation"], git = "https://github.com/es-ude/elastic-ai.hw-measurements.git?branch=main" }]
 
 [package.metadata.requires-dev]
 dev = [{ name = "pip-audit", specifier = ">=2.10.1" }]
@@ -1004,20 +980,6 @@ test = [
     { name = "pytest-order", specifier = ">=1.5.0" },
     { name = "pytest-rerunfailures", specifier = ">=16.3" },
     { name = "pytest-testmon", specifier = ">=2.2.0" },
-]
-
-[[package]]
-name = "rsinstrument"
-version = "1.132.0"
-source = { registry = "https://pypi.org/simple" }
-dependencies = [
-    { name = "defusedxml" },
-    { name = "pyvisa" },
-    { name = "typing-extensions" },
-]
-sdist = { url = "https://files.pythonhosted.org/packages/e7/f4/e079772aed96b938bdd64dde50456a7152e03be287f2897ed79ec507d3a6/rsinstrument-1.132.0.tar.gz", hash = "sha256:476e3287f979d250984fbfca99fe65638495af196374b1343709a830c70e820c", size = 186608, upload-time = "2026-11-10T22:16:39.743Z" }
-wheels = [
-    { url = "https://files.pythonhosted.org/packages/d6/c8/f70b50c8506069b7cce582430e2d12a508c1ab7bb0c590214bf04ad5990c/rsinstrument-1.132.0-py3-none-any.whl", hash = "sha256:d3c4e0b25a0d31ce5c2ccb21b3d9bc347ee031eae91b46de3d7fb565739a1fc2", size = 205819, upload-time = "2026-11-10T22:16:42.483Z" },
 ]
 
 [[package]]
@@ -1197,15 +1159,6 @@ wheels = [
     { url = "https://files.pythonhosted.org/packages/de/76/890a35df4ab5e70b9ae2adc2f9dd9958559d13e710f83b1db3dc7c539503/ty-0.0.110-py3-none-win32.whl", hash = "sha256:aa68bc7b5851a1917e9e98ec824165d16b9f0bfdf2606e3b1f595398cca82e7d", size = 14303296, upload-time = "2026-11-25T06:11:03.91Z" },
     { url = "https://files.pythonhosted.org/packages/46/ae/ba6f56c5ec826822a5fe4dbe7906df6f7d81cea8b99c74632872b198d823/ty-0.0.110-py3-none-win_amd64.whl", hash = "sha256:1e3ddceac69166d4c5caa546c3785339fd0fd0184faa240a4e28225fdf8b25de", size = 15240567, upload-time = "2026-11-25T06:11:06.785Z" },
     { url = "https://files.pythonhosted.org/packages/3c/3c/59aa32ac6ff60c83f4963b9f92595efb81dbf9c5a87262d940b6df762108/ty-0.0.110-py3-none-win_arm64.whl", hash = "sha256:7ba53d4c6f497ef68d686e97e8f8991fd43b8d53043487bef887cee0da6e6e76", size = 14388015, upload-time = "2026-11-25T06:11:09.828Z" },
-]
-
-[[package]]
-name = "typing-extensions"
-version = "4.16.0"
-source = { registry = "https://pypi.org/simple" }
-sdist = { url = "https://files.pythonhosted.org/packages/f6/cc/6253133b5bb138fc3306cebfbda2c520f545d36b5be2c7255cc528bb45d6/typing_extensions-4.16.0.tar.gz", hash = "sha256:dc983d19a509c94dba722ee6abd33940f7c05a89e243c47e907eb4db6f1a43e5", size = 113555, upload-time = "2026-07-02T08:40:05.92Z" }
-wheels = [
-    { url = "https://files.pythonhosted.org/packages/49/d3/b8441a820a491ddfc024b0b0cf0393375b75ea13866d9c66727e54c2fc80/typing_extensions-4.16.0-py3-none-any.whl", hash = "sha256:481caa481374e813c1b176ada14e97f1f67a4539ce9cfeb3f350d78d6370c2e8", size = 45571, upload-time = "2026-07-02T08:40:04.659Z" },
 ]
 
 [[package]]

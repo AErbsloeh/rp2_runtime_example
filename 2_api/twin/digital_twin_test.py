@@ -8,9 +8,9 @@ import numpy as np
 import pylsl
 import pytest
 
-from api.src._lsl import ThreadLSL
+from api._basics.daq.lsl import ThreadLSL
 from twin import DigitalTwin, DigitalTwinConfig
-from twin.digital_twin import TWIN_OUTPUT_STREAM
+from twin.digital_twin import CURVE_COLORS, TWIN_OUTPUT_STREAM, build_comparison_plot_config
 
 
 def double_signal(signal: np.ndarray) -> np.ndarray[np.float32]:
@@ -286,3 +286,37 @@ def test_plot_gives_the_title_info_to_the_live_plot(tmp_path, monkeypatch):
     twin.plot(title_info=info)
 
     assert plot.call_args.kwargs["title_info"] is info
+
+
+def test_comparison_config_has_one_row_per_stream_and_one_column_per_channel():
+    config = build_comparison_plot_config(
+        [("data0", "Input", "LSB"), ("twin", "Twin", "V")], num_channels=2
+    )
+
+    assert config.plot_title == [["Input CH0", "Input CH1"], ["Twin CH0", "Twin CH1"]]
+    assert [
+        (ch.lsl_stream_name, ch.channel_unit, ch.position, ch.stream_channel_idx)
+        for ch in config.channel_configs
+    ] == [
+        ("data0", "LSB", (0, 0), 0),
+        ("data0", "LSB", (0, 1), 1),
+        ("twin", "V", (1, 0), 0),
+        ("twin", "V", (1, 1), 1),
+    ]
+    names = [ch.channel_name for ch in config.channel_configs]
+    assert len(set(names)) == len(names)
+
+
+def test_comparison_config_colors_repeat_for_many_channels():
+    config = build_comparison_plot_config([("data0", "Input", "LSB")], num_channels=len(CURVE_COLORS) + 1)
+
+    assert config.channel_configs[0].curve_color == config.channel_configs[-1].curve_color
+
+
+def test_comparison_config_rejects_invalid_arguments():
+    with pytest.raises(ValueError):
+        build_comparison_plot_config([], 1)
+    with pytest.raises(ValueError):
+        build_comparison_plot_config([("data0", "Input", "LSB")], 0)
+    with pytest.raises(ValueError):
+        build_comparison_plot_config([("a", "Same", "LSB"), ("b", "Same", "LSB")], 1)

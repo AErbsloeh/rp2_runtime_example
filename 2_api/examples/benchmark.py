@@ -4,7 +4,7 @@ from shutil import rmtree
 from api import get_path_to_project, DataAPI, DeviceAPI
 from pathlib import Path
 from time import sleep
-from logging import basicConfig, DEBUG, INFO
+from logging import basicConfig, INFO
 
 
 def run_experiment(sampling_rate: float, run_trial_sec: float, repeat_trial: int=4, folder_name: str="bench_data") -> None:
@@ -72,7 +72,6 @@ if __name__ == "__main__":
 
     path2data = Path(get_path_to_project()) / "bench_data"
 
-    # --- Experiment run
     if not only_extract:
         if path2data.exists():
             rmtree(path2data, ignore_errors=True)
@@ -87,6 +86,5 @@ if __name__ == "__main__":
                 folder_name=path2data.name
             )
 
-    # --- Evaluation
     samp_rat, results = extract_results(path2data)
     plot_results(sampling_rate_range, samp_rat, results)

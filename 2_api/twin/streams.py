@@ -28,16 +28,11 @@ def _create_outlet(
 
 
 class LslGenerator:
-    """Generating test data in a LSL stream (int32), e.g. as source for the DigitalTwin
+    """Generating test data in a LSL stream (int32)
 
     Args:
-        name (str): Name of the LSL stream
-        sampling_rate (float): Sampling rate in Hz
-        func (Callable): Function with the time in seconds (np.ndarray) as input and the values as output, 1D for one channel or [samples, channels]
-        label (str, optional): Label of the channel. Defaults to "data"
-        unit (str, optional): Unit of the channel. Defaults to "LSB"
-        realtime (bool, optional): True to push the samples with the clock of the nominal sampling rate. False to push a block only if the consumer requests it with `push_block`
-            (e.g. a `DeviceLoopback` with this generator), as fast as the consumer works and without lost samples; the timestamps are the time of the signal (start time + index / sampling rate). Defaults to True
+        func (Callable): Maps the time [s] to the values, [samples] or [samples, channels]
+        realtime (bool, optional): False pushes blocks only on request (`push_block`). Defaults to True
     """
 
     def __init__(
@@ -82,7 +77,6 @@ class LslGenerator:
     def push_block(self, num_samples: int) -> None:
         """Push the next block of the signal with the time of the signal as timestamps (only if not real time)
         :param num_samples: Number of samples of the block
-        :return:            None
         """
         if self._realtime:
             raise RuntimeError("push_block needs a generator with realtime=False")
@@ -110,23 +104,15 @@ class LslGenerator:
 
 
 class DeviceLoopback:
-    """Sending the samples of a LSL stream one by one to a device and publishing the returned values as new LSL stream
-    with the timestamps of the source, so the original and the returned data can be compared (e.g. in the plot of the DigitalTwin). Only for streams with one channel
+    """Sending a one channel LSL stream sample by sample to a device and publishing its results
 
     Args:
-        process (Callable): Function with one integer sample as input and the result of the device as output or None for no response. The sample is skipped on None
-        read_results (Callable, optional): Function which returns the results of the device as [samples][channels] (e.g. `DeviceAPI().read_processing_results`), if the device sends them delayed and in blocks
-            and not as return value of `process`. The results are assigned to the source samples in the order of sending, so the device must return exactly one result per sample.
-            It is called once before the first sample is sent, so the device is prepared for the results (e.g. the streams are registered) and old results are discarded. Defaults to None
-        name_in (str): Name of the LSL stream with the data to send
-        name_out (str, optional): Name of the LSL stream with the returned data. Defaults to "DeviceLoopback"
-        label (str, optional): Label of the returned channel. Defaults to "device"
-        unit (str, optional): Unit of the returned channel. Defaults to "LSB"
-        realtime (bool, optional): True to send the samples as they arrive in the stream (the device must keep up with the source). False to run without real time: the loopback requests a block
-            from the generator, sends it to the device, waits for all results and only then requests the next block, so the stream is continuous and nothing is lost. Defaults to True
-        generator (LslGenerator, optional): Generator of the stream `name_in` with realtime=False, needed if not real time. Defaults to None
-        block_samples (int, optional): Number of samples of one block if not real time, with `read_results` a multiple of the block size of the output stream of the device (`num_samples` of `daq_out` in the firmware). Defaults to 64
-        timeout_sec (float, optional): Time in seconds without new samples or results until the loopback stops with an error if not real time. Defaults to 2.0
+        process (Callable): Gets one sample, returns the result or None
+        read_results (Callable, optional): Returns [samples][channels] if the device answers in blocks
+        realtime (bool, optional): False requests block by block from `generator`. Defaults to True
+        generator (LslGenerator, optional): Source of `name_in` if realtime is False
+        block_samples (int, optional): Block size if not real time. Defaults to 64
+        timeout_sec (float, optional): Timeout if not real time. Defaults to 2.0
     """
 
     def __init__(
@@ -294,17 +280,11 @@ class DeviceLoopback:
 
 
 class ErrorMonitor:
-    """Publishing the running error between the device and the twin (device minus twin) as new LSL stream (int32)
-    The samples of both streams are assigned by their timestamps (the twin and the `DeviceLoopback` use the timestamps of the source), so it works with the delayed results of the device. A sample without partner in the other stream is skipped
+    """Publishing device minus twin as LSL stream, samples are matched by their timestamps
 
     Args:
-        name_device (str): Name of the LSL stream with the data returned from the device (e.g. the `name_out` of the `DeviceLoopback`)
-        name_twin (str): Name of the LSL stream with the data of the twin
-        name_out (str, optional): Name of the LSL stream with the error. Defaults to "TwinError"
-        label (str, optional): Label of the channels of the error stream. Defaults to "error"
-        unit (str, optional): Unit of the error stream. Defaults to "LSB"
-        max_pending (int, optional): Maximum number of samples waiting for the partner of the other stream. Defaults to 100000
-        realtime (bool, optional): True if the streams run with the clock of the nominal sampling rate. False if they run faster (without real time), then the monitor reads larger chunks to keep up with the streams. Defaults to True
+        max_pending (int, optional): Maximum number of samples waiting for their partner. Defaults to 100000
+        realtime (bool, optional): False reads larger chunks. Defaults to True
     """
 
     def __init__(
@@ -388,11 +368,8 @@ class ErrorMonitor:
     def match(
         pending_device: deque, pending_twin: deque, tolerance_sec: float
     ) -> tuple[list[list[int]], list[float], int]:
-        """Assigning the waiting samples of the device and the twin by their timestamps and removing them from the queues
-        :param pending_device:  Queue with tuples (timestamp, sample) of the device
-        :param pending_twin:    Queue with tuples (timestamp, sample) of the twin
-        :param tolerance_sec:   Largest time difference of two samples which belong together
-        :return:                Tuple with the errors (device minus twin) as [samples][channels], their timestamps and the number of skipped samples
+        """Matching the waiting samples of device and twin by their timestamps
+        :return:    (errors, timestamps, number of skipped samples)
         """
         errors: list[list[int]] = []
         timestamps: list[float] = []

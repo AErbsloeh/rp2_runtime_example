@@ -17,7 +17,7 @@ dependencies = [
 # dynamic = ["version"]
 
 [project.scripts]
-run_api = "run_api:main"  # dashboard of the device API in the browser (run_api.py)
+run_api = "run_api:main"  # dashboard of the device API in the browser (dashboard/)
 
 [dependency-groups]
 dev = [
@@ -26,7 +26,6 @@ dev = [
   "matplotlib>=3.10.7",
   "pip-audit>=2.10.1",
   "ruff>=0.15.14",
-  "scipy>=1.13.0",
   "tombi>=1.1.1",
   "ty>=0.0.38",
 ]
@@ -61,19 +60,18 @@ exclude_lines = [
 ]
 
 [tool.hatch.build.targets.sdist]
-include = ["api", "twin", "examples", "run_api.py", "run_api.html"]
+include = ["api", "twin", "examples", "dashboard", "run_api.py"]
 exclude = ["scripts", "test_data", "data", "docs", "**/*_test.py"]
 
 [tool.hatch.build.targets.wheel]
-packages = ["api", "twin", "examples"]
+packages = ["api", "twin", "examples", "dashboard"]
 exclude = ["scripts", "test_data", "data", "docs", "**/*_test.py"]
 only-packages = true
 
 [tool.hatch.build.targets.wheel.force-include]
-"api/c_reader/daq_reader.c" = "api/c_reader/daq_reader.c"
-"api/c_reader/daq_reader.h" = "api/c_reader/daq_reader.h"
+"api/_basics/daq/c_reader/daq_reader.c" = "api/_basics/daq/c_reader/daq_reader.c"
+"api/_basics/daq/c_reader/daq_reader.h" = "api/_basics/daq/c_reader/daq_reader.h"
 "run_api.py" = "run_api.py"
-"run_api.html" = "run_api.html"
 
 [tool.hatch.version]
 source = "vcs"
@@ -101,6 +99,7 @@ include = [
   "pyproject.toml",
   "run_api.py",
   "api/**/*.py",
+  "dashboard/**/*.py",
   "twin/**/*.py",
 ]
 
