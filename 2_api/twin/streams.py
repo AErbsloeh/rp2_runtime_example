@@ -7,6 +7,8 @@ from time import monotonic, sleep
 import numpy as np
 from pylsl import StreamInfo, StreamInlet, StreamOutlet, cf_int32, local_clock, resolve_byprop
 
+FIRST_BLOCK_WAIT_SEC = 0.5
+
 
 def _create_outlet(
     name: str, sampling_rate: float, num_channels: int, label: str, unit: str, stream_type: str
@@ -230,9 +232,11 @@ class DeviceLoopback:
 
     def _run_synchronous(self) -> None:
         self._inlet.open_stream(timeout=self._timeout_sec)
+        is_first = True
         while not self._stop.is_set():
             self._generator.push_block(self._block_samples)
-            block = self._pull_block()
+            block = self._pull_block(repeat_lost=is_first)
+            is_first = False
             if block is None:
                 return
             returned: list = []
@@ -243,10 +247,11 @@ class DeviceLoopback:
             if returned:
                 self._outlet.push_chunk(returned, returned_timestamps)
 
-    def _pull_block(self) -> tuple[list, list] | None:
+    def _pull_block(self, repeat_lost: bool) -> tuple[list, list] | None:
         data: list = []
         timestamps: list = []
         deadline = monotonic() + self._timeout_sec
+        repeat_at = monotonic() + FIRST_BLOCK_WAIT_SEC
         while len(data) < self._block_samples:
             if self._stop.is_set():
                 return None
@@ -261,6 +266,9 @@ class DeviceLoopback:
                 raise TimeoutError(
                     f"The generator delivered {len(data)} of {self._block_samples} samples of the block"
                 )
+            elif repeat_lost and not data and monotonic() > repeat_at:
+                self._generator.push_block(self._block_samples)
+                repeat_at = monotonic() + FIRST_BLOCK_WAIT_SEC
         return data, timestamps
 
     def _wait_for_results(self, returned: list, returned_timestamps: list) -> None:

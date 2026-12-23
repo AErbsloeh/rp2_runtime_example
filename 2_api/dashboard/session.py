@@ -129,6 +129,33 @@ class Session:
             )
         return self.api
 
+    def fpga_access(self, options: dict) -> dict:
+        """LED, header and data of the running FPGA design (VerilogProtocol of DeviceAPI)"""
+        with self.lock:
+            api = self._require_idle()
+            name = options["name"]
+            if name.startswith("led_"):
+                if name == "led_toggle":
+                    api.fpga_toggle_led()
+                else:
+                    api.fpga_control_led(name == "led_on")
+                message = "FPGA LED " + {"led_on": "on", "led_off": "off", "led_toggle": "toggled"}[name]
+                self.add_log(message)
+                return {"message": message}
+            api.fpga_select_dut(options["dut"])
+            if name == "header":
+                header = api.fpga_read_header()
+                try:
+                    dut_type = header.get_dut_name
+                except ValueError:
+                    dut_type = f"unknown ({header.dut_type})"
+                return {"header": {"dut_id": f"{header.dut_id:016X}", "type": dut_type, "num_duts": header.num_duts,
+                                   "num_inputs": header.num_inputs, "bitwidth_input": header.bitwidth_input,
+                                   "num_outputs": header.num_outputs, "bitwidth_output": header.bitwidth_output}}  # fmt: skip
+            api.fpga_write_data(options["adr"], options["value"])
+            api.fpga_start_test()
+            return {"value": api.fpga_read_data(options["adr"])}
+
     def run(self, func, *args):
         """Calls a method; after a failed command the late answer is dropped from the input buffer"""
         try:
@@ -405,7 +432,8 @@ class Session:
         return {
             "connected": self.api is not None, "lost": self.lost, "settings": self.settings,
             "target": describe_target(self.settings) if self.settings and self.api else "",
-            "state": self.state, "state_error": self.state_error, "led_on": self.led_on, "busy": busy.kind if busy else "",
+            "state": self.state, "state_error": self.state_error, "led_on": self.led_on,
+            "has_fpga": bool(self.api and self.api.has_fpga), "busy": busy.kind if busy else "",
             "daq_running": bool(daq and daq.running), "daq_options": daq.options if daq else {},
             "daq_duration": time.time() - daq.started if daq and daq.running else 0.0,
             "jobs": {kind: job.as_dict() for kind, job in self.jobs.items()}, "daq_info": self.daq_info,

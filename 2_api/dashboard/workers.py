@@ -85,6 +85,7 @@ def fpga_worker(settings: dict, options: dict) -> None:
             print("RESULT " + json.dumps({"flash": dut.get_flash_infos().__dict__}), flush=True)
         if action == "flash":
             if options["erase"]:
+                print("PROGRESS 0 0 Erasing the FPGA flash", flush=True)
                 dut.erase_flash_all()
             dut.write_bitstream_into_flash(
                 path, start_page=options["start_page"], do_check=options["verify"]
@@ -99,6 +100,12 @@ def fpga_worker(settings: dict, options: dict) -> None:
             dut.fpga_do_program_reset()
             dut.fpga_do_logic_reset()
             print("FPGA started (power on, program and logic reset)", flush=True)
+        if action == "power_on":
+            dut.set_fpga_power_state(True)
+            print("FPGA power on", flush=True)
+        if action in ("program_reset", "logic_reset"):
+            dut.fpga_do_program_reset() if action == "program_reset" else dut.fpga_do_logic_reset()
+            print(f"FPGA {action.replace('_', ' ')} done", flush=True)
         if action == "power_off":
             dut.set_fpga_power_state(False)
             print("FPGA switched off", flush=True)
