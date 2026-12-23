@@ -181,6 +181,7 @@ The models of the example are in `examples/twin_config.py`. Replace them by the 
 ## Development Environment
 The `devenv.nix` provides Python 3.13, `uv`, `ruff` and tasks (`devenv tasks run <name>`):
 - `test:fast` (without hardware and simulation), `test:hardware`, `test:simulation`, `test:all`, `test:coverage`
+- The script `run_tests_local` runs `check:local` (`test:fast` and the lint checks) and then `test:hardware` (without a connected board these tests are reported as `xfail`)
 - `project:sync` and `package:build`
 - The script `fix_linting` formats and checks the code (`ruff`, `alejandra`, `tombi`).
 
