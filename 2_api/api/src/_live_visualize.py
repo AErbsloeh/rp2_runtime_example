@@ -2,13 +2,16 @@ import math
 import time
 from collections.abc import Callable
 from dataclasses import dataclass
-from typing import Any
+from typing import TYPE_CHECKING, Any, cast
 
 import numpy as np
 import pyqtgraph as pg
 from pylsl import StreamInlet, proc_threadsafe, resolve_bypred
 from pyqtgraph import Point
 from pyqtgraph.Qt import QtCore
+
+if TYPE_CHECKING:
+    from pyqtgraph.GraphicsScene import GraphicsScene
 
 
 @dataclass
@@ -46,7 +49,9 @@ def build_comparison_plot_config(
     if len(set(labels)) != len(labels):
         raise ValueError("Labels of the rows must differ, because curves are identified by their name")
 
-    plot_title = [[f"{label} CH{idx}" for idx in range(num_channels)] for label in labels]
+    plot_title: list[list[str | None]] = [
+        [f"{label} CH{idx}" for idx in range(num_channels)] for label in labels
+    ]
     channel_configs = [
         ChannelConfig(
             lsl_stream_name=stream,
@@ -216,9 +221,9 @@ class LivePlotter:
             for col in range(len(self.channel_config.plot_title[row])):
                 plot_title = self.channel_config.plot_title[row][col]
                 if plot_title is None or (row, col) not in channels_by_pos:
-                    self._win.addViewBox(row=row, col=col)
+                    self._win.ci.addViewBox(row=row, col=col)
                 else:
-                    plot_item = self._win.addPlot(row=row, col=col, viewBox=XZoomViewBox())
+                    plot_item = self._win.ci.addPlot(row=row, col=col, viewBox=XZoomViewBox())
                     plot_item.showGrid(x=True, y=True, alpha=0.3)
                     plot_item.setXRange(-self._window_width_sec, 0, padding=self.X_PADDING)
                     plot_item.getAxis("bottom").setTicks([get_time_ticks(self._window_width_sec)])
@@ -230,15 +235,15 @@ class LivePlotter:
                     else:
                         plot_item.setXLink(self._x_master)
 
-        self._win.scene().sigMouseClicked.connect(self._on_mouse_clicked)
+        cast("GraphicsScene", self._win.scene()).sigMouseClicked.connect(self._on_mouse_clicked)
 
         num_rows = len(self.channel_config.plot_title)
         num_cols = max(len(row) for row in self.channel_config.plot_title)
-        self._win.addLabel("Time [s]", row=num_rows, col=0, colspan=num_cols, justify="center")
+        self._win.ci.addLabel("Time [s]", row=num_rows, col=0, colspan=num_cols, justify="center")
 
         for ch in self.channels:
             row, col = ch.position
-            plot_item = self._win.getItem(row=row, col=col)
+            plot_item = self._win.ci.getItem(row=row, col=col)
 
             if plot_item.legend is None:
                 plot_item.addLegend()
@@ -286,7 +291,7 @@ class LivePlotter:
     def reset_zoom(self) -> None:
         """Show the whole time window again and continue with the live data"""
         if self._x_master is not None:
-            self._x_master.setXRange(-self._window_width_sec, 0, padding=self.X_PADDING)
+            self._x_master.getViewBox().setXRange(-self._window_width_sec, 0, padding=self.X_PADDING)
         for plot_item in self.plots.values():
             plot_item.getAxis("bottom").setTicks([get_time_ticks(self._window_width_sec)])
         self._frozen = False

@@ -7,11 +7,10 @@ from time import sleep
 from logging import basicConfig, DEBUG, INFO
 
 
-def run_experiment(sampling_rate: float, use_double_buffer: bool, run_trial_sec: float, repeat_trial: int=4, folder_name: str="bench_data") -> None:
+def run_experiment(sampling_rate: float, run_trial_sec: float, repeat_trial: int=4, folder_name: str="bench_data") -> None:
     for _ in range(repeat_trial):
         DeviceAPI().do_reset()
         dut = DeviceAPI()
-        dut.set_buffer_mode(use_double_buffer)
         dut.start_daq(
             sampling_rate=sampling_rate,
             do_plot=False,
@@ -30,9 +29,9 @@ def extract_results(path: Path) -> tuple[list, list]:
     results = list()
 
     dut = DataAPI(path)
-    for idx, file in enumerate(path.glob("*_data.h5")):
+    for idx in range(len(dut.get_overview_files)):
         dut.select_file(idx)
-        data = dut.get_data('data')
+        data = dut.get_data('data0')
         dt = np.diff(data.time)
         results.append(dt)
         freq.append(data.sampling_rate)
@@ -71,31 +70,23 @@ if __name__ == "__main__":
     num_repetitions = 1
     only_extract = False
 
-    modes = {
-        "single_buffer": False,
-        "double_buffer": True,
-    }
+    path2data = Path(get_path_to_project()) / "bench_data"
 
     # --- Experiment run
     if not only_extract:
-        for mode_name, use_double_buffer in modes.items():
-            path2data = Path(get_path_to_project()) / f"bench_data_{mode_name}"
-            if path2data.exists():
-                rmtree(path2data, ignore_errors=True)
+        if path2data.exists():
+            rmtree(path2data, ignore_errors=True)
 
-            for fs in sampling_rate_range:
-                run_test_sec = 10
-                print(f"[{mode_name}] Run trial with Sampling rate: {fs} Hz")
-                run_experiment(
-                    sampling_rate=fs,
-                    use_double_buffer=use_double_buffer,
-                    run_trial_sec=run_test_sec,
-                    repeat_trial=num_repetitions,
-                    folder_name=path2data.name
-                )
+        for fs in sampling_rate_range:
+            run_test_sec = 10
+            print(f"Run trial with Sampling rate: {fs} Hz")
+            run_experiment(
+                sampling_rate=fs,
+                run_trial_sec=run_test_sec,
+                repeat_trial=num_repetitions,
+                folder_name=path2data.name
+            )
 
-    # --- Evaluation: one plot per mode, same style as before
-    for mode_name in modes:
-        path2data = Path(get_path_to_project()) / f"bench_data_{mode_name}"
-        samp_rat, results = extract_results(path2data)
-        plot_results(sampling_rate_range, samp_rat, results)
+    # --- Evaluation
+    samp_rat, results = extract_results(path2data)
+    plot_results(sampling_rate_range, samp_rat, results)

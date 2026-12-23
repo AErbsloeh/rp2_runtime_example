@@ -26,7 +26,7 @@ def test_num_bytes(dut: DeviceAPI):
 
 @pytest.mark.hardware
 def test_check_opened(dut: DeviceAPI):
-    assert dut.is_com_port_active
+    assert dut.is_active
 
 
 @pytest.mark.hardware

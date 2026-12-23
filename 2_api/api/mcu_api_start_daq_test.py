@@ -419,14 +419,20 @@ def test_read_processing_results_returns_samples_of_the_result_stream_only():
     assert dut._device.timeout == 1.0
 
 
-def test_start_daq_creates_default_plot_layout_file_and_applies_it(tmp_path, monkeypatch):
-    path = tmp_path / "plot_config.json"
-    monkeypatch.setattr("api.mcu_api.DEFAULT_PLOT_CONFIG", path)
+@pytest.fixture
+def plot_config_file(tmp_path, monkeypatch):
+    """Temporary project folder, so that start_daq() creates and reads its plot_config.json there"""
+    (tmp_path / "pyproject.toml").write_text("", encoding="utf-8")
+    monkeypatch.chdir(tmp_path)
+    return tmp_path / "plot_config.json"
+
+
+def test_start_daq_creates_default_plot_layout_file_and_applies_it(plot_config_file):
     dut, threads, _, _ = _make_device_api()
 
     dut.start_daq(sampling_rate=500.0, window_sec=5.0, do_plot=True, do_record=False, do_process=True)
 
-    assert path.exists()
+    assert plot_config_file.exists()
     plot_config, window_length = threads.plotted
     assert window_length == 5.0
     assert plot_config is dut._plot_config
@@ -440,8 +446,7 @@ def test_start_daq_creates_default_plot_layout_file_and_applies_it(tmp_path, mon
     assert threads.registered[0][1][1][0].channel_labels == ["CH0 Raw", "CH0 Temp"]
 
 
-def test_start_daq_default_plot_layout_without_processing_has_no_filt_channel(tmp_path, monkeypatch):
-    monkeypatch.setattr("api.mcu_api.DEFAULT_PLOT_CONFIG", tmp_path / "plot_config.json")
+def test_start_daq_default_plot_layout_without_processing_has_no_filt_channel(plot_config_file):
     dut, threads, _, _ = _make_device_api()
 
     dut.start_daq(sampling_rate=500.0, do_plot=True, do_record=False, do_process=False)
@@ -449,12 +454,11 @@ def test_start_daq_default_plot_layout_without_processing_has_no_filt_channel(tm
     assert "filt" not in [ch.lsl_stream_name for ch in threads.plotted[0].channel_configs]
 
 
-def test_start_daq_applies_existing_plot_layout_file(tmp_path, monkeypatch):
-    path = tmp_path / "plot_config.json"
-    monkeypatch.setattr("api.mcu_api.DEFAULT_PLOT_CONFIG", path)
+def test_start_daq_applies_existing_plot_layout_file(plot_config_file):
     dut, _, _, _ = _make_device_api()
     dut.start_daq(sampling_rate=500.0, do_plot=True, do_record=False, do_process=False)
-    path.write_text(path.read_text().replace("CH0 Temp", "Temperature"), encoding="utf-8")
+    layout = plot_config_file.read_text().replace("CH0 Temp", "Temperature")
+    plot_config_file.write_text(layout, encoding="utf-8")
 
     dut, threads, _, _ = _make_device_api()
     dut.start_daq(sampling_rate=500.0, do_plot=True, do_record=False, do_process=False)
@@ -468,16 +472,14 @@ def test_start_daq_applies_existing_plot_layout_file(tmp_path, monkeypatch):
     assert threads.registered[0][1][1][0].channel_labels == ["CH0 Raw", "Temperature"]
 
 
-def test_start_daq_prefers_plot_layout_defined_in_code_over_the_file(tmp_path, monkeypatch):
-    path = tmp_path / "plot_config.json"
-    monkeypatch.setattr("api.mcu_api.DEFAULT_PLOT_CONFIG", path)
+def test_start_daq_prefers_plot_layout_defined_in_code_over_the_file(plot_config_file):
     dut, threads, _, _ = _make_device_api()
     dut.setup_live_plotter(plot_titles=[["Raw"]])
     dut.add_plot_channel("data0", "Voltage", "mV", "r", (0, 0), 0)
 
     dut.start_daq(sampling_rate=500.0, do_plot=True, do_record=False, do_process=False)
 
-    assert not path.exists()
+    assert not plot_config_file.exists()
     assert threads.plotted[0] is dut._plot_config
 
 

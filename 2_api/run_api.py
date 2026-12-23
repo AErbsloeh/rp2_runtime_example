@@ -458,9 +458,9 @@ def daq_worker(settings: dict, options: dict) -> None:
 
 
 def fpga_worker(settings: dict, options: dict) -> None:
-    """One action of FlashFPGA, the progress bars of the API are printed as PROGRESS lines for the dashboard"""
-    from api import fpga_api
-    from api.fpga_api import FlashFPGA
+    """One action on the FPGA (flash with FlashFPGA, start and power with DeviceAPI), the progress bars of the API are printed as PROGRESS lines for the dashboard"""
+    from api.dev import fpga_api
+    from api.dev.fpga_api import FlashFPGA
 
     def progress(iterable, desc: str = "", **_):
         items = list(iterable)
@@ -471,11 +471,11 @@ def fpga_worker(settings: dict, options: dict) -> None:
         print(f"PROGRESS {len(items)} {len(items)} {desc.rstrip(': ')}", flush=True)
 
     fpga_api.tqdm = progress
-    DeviceAPI.has_fpga = True
-    dut = FlashFPGA(
-        vendor=options["vendor"], **device_kwargs(settings)
-    )  # switches the FPGA off (program mode)
     action, path = options["action"], Path(options.get("file", ""))
+    if action in ("info", "flash", "check"):  # FlashFPGA switches the FPGA off (program mode)
+        dut = FlashFPGA(vendor=options["vendor"], **device_kwargs(settings))
+    else:
+        dut = DeviceAPI(**device_kwargs(settings))
     try:
         if action in ("info", "flash", "check"):
             print("RESULT " + json.dumps({"flash": dut.get_flash_infos().__dict__}), flush=True)
@@ -496,6 +496,7 @@ def fpga_worker(settings: dict, options: dict) -> None:
             dut.fpga_do_logic_reset()
             print("FPGA started (power on, program and logic reset)", flush=True)
         if action == "power_off":
+            dut.set_fpga_power_state(False)
             print("FPGA switched off", flush=True)
     finally:
         dut.close()

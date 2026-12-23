@@ -3,8 +3,8 @@ This folder is the place for the design of the FPGA that is connected to the MCU
 
 ## Enable the FPGA Support
 The runtime can program and control an FPGA connected to the MCU: SPI flash of the FPGA, power, program and reset lines and an SPI middleware for data exchange. The support has to be enabled on both sides:
-1. **Firmware**: Enable `peri_fpga_flash` and/or `peri_fpga_spi` in `LINK_LIBS` of `../0_firmware/CMakeLists.txt`. CMake then sets `ADD_FPGA_SUPPORT` and adds `callbacks/fpga_callbacks.c`.
-2. **Python**: Declare the FPGA with `DeviceAPI.has_fpga = True` before creating the interface. Without it `FlashFPGA()` raises a `RuntimeError` and the FPGA tests are skipped.
+1. **Firmware**: Enable `peri_fpga_flash` and `peri_fpga_logic` in `LINK_LIBS` of `../0_firmware/CMakeLists.txt` and uncomment the FPGA block in `hardware_io.h` and `hardware_io.c`. CMake then sets `ADD_FPGA_SUPPORT` and adds `callbacks/fpga_callbacks.c`.
+2. **Python**: The developer of the device declares the FPGA once with `_has_fpga = True` in `DeviceAPI` (`2_api/api/mcu_api.py`), the property `has_fpga` shows it. Without it the FPGA functions of `DeviceAPI` and `FlashFPGA()` raise a `RuntimeError` and the tests with hardware are skipped.
 
 ## Environment
 The `pyproject.toml` of this folder loads `elasticai-hw-measurements` (from GitHub). Create the environment with `uv sync` (or open the folder with `devenv shell`), then the commands below run in this folder.
@@ -18,7 +18,7 @@ init_project_folder()                     # once: folder structure of the FPGA w
 copy_oss_cad_scripts()                    # build scripts and, if missing, Makefile, fpga.nix and devenv files (existing ones are kept)
 copy_design.copy_design_env5_files()      # design files for elasticAI.ENv5 (default destination: folder `designs`)
 ```
-Other targets are `copy_design_arty7_files` and `copy_design_env6mini_files` (the design of the GitHub workflow). The functions also copy the cocotb testbenches of the board (`cocotb_funcs.py`, `*_echo_bench.py`, `*_led_bench.py` and the runner `<board>_test.py`) into the folder `tests`. `copy_design.copy_skeleton(...)` copies skeleton modules (dnn, filter, rom, ram, math_mult, math_mac) for own designs. The frame of the SPI middleware in the design has to match `FlashFPGA._num_spi_middleware` (command, address, data = 2, 6, 16 bit).
+Other targets are `copy_design_arty7_files` and `copy_design_env6mini_files` (the design of the GitHub workflow). The functions also copy the cocotb testbenches of the board (`cocotb_funcs.py`, `*_echo_bench.py`, `*_led_bench.py` and the runner `<board>_test.py`) into the folder `tests`. `copy_design.copy_skeleton(...)` copies skeleton modules (dnn, filter, rom, ram, math_mult, math_mac) for own designs. The frame of the SPI middleware in the design has to match `DeviceAPI._protocol` (command, address, data = 2, 6, 16 bit).
 
 ## Bitstream in the GitHub Workflow
 The workflow `fpga.yml` builds the bitstream for the `DEVICE` of the `Makefile` (the Makefile is created from the template if it is not part of the repository, default: Lattice iCE40 UP5K).

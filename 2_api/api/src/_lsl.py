@@ -242,7 +242,7 @@ class ThreadLSL:
         channel_num: int,
         channel_labels: list[str],
         channel_units: list[str],
-        channel_layout: list[list[int]] | list[str],
+        channel_layout: list[list[int]] | list[int] | list[str],
         channel_type: int = pylsl.cf_int16,
         check_for_consumers: bool = False,
     ) -> StreamOutlet:
@@ -259,7 +259,8 @@ class ThreadLSL:
             info.set_channel_types([str(val) for val in channel_layout])
         else:
             info.set_channel_types(str(list(channel_layout)))
-        info.set_channel_units(channel_units)
+        units: list[str | int] = [*channel_units]
+        info.set_channel_units(units)
 
         outlet = StreamOutlet(info)
         self._logger.debug(f"LSL outlet ({lsl_name}, {idx}): {outlet.get_info()}")
