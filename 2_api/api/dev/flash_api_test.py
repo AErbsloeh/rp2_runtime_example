@@ -354,12 +354,9 @@ def test_flash_fpga_requires_declared_fpga(monkeypatch):
 def dut():
     if not DeviceAPI._has_fpga:
         pytest.skip("No FPGA declared (DeviceAPI._has_fpga is False)")
-    try:
-        FlashFPGA(vendor=VENDOR).do_reset()
-        mcu_api = FlashFPGA(vendor=VENDOR, host="auto")
-        mcu_api.open()
-    except ConnectionError as error:
-        pytest.skip(f"No device with FPGA connected: {error}")
+    FlashFPGA(vendor=VENDOR).do_reset()
+    mcu_api = FlashFPGA(vendor=VENDOR, host="auto")
+    mcu_api.open()
     yield mcu_api
     mcu_api.do_reset()
 

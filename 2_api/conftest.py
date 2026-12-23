@@ -22,6 +22,17 @@ def pytest_sessionfinish(session, exitstatus):
     rmtree(path2temp / TEMP_FOLDER, ignore_errors=True)
 
 
+def pytest_collection_modifyitems(items):
+    from api._basics.interfaces.interface_serial import InterfaceSerial
+
+    if InterfaceSerial.is_device_available():
+        return
+    no_hardware = pytest.mark.xfail(reason="no hardware connected", raises=ConnectionError, strict=False)
+    for item in items:
+        if item.get_closest_marker("hardware"):
+            item.add_marker(no_hardware)
+
+
 @pytest.fixture(scope="session")
 def path():
     from api import get_path_to_project

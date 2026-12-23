@@ -51,7 +51,7 @@ in {
     };
     run_tests_local = {
       exec = ''
-        devenv tasks run check:local
+        devenv tasks run check:local && devenv tasks run test:hardware
       '';
     };
   };

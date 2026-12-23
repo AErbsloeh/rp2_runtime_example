@@ -96,15 +96,11 @@ def test_sample_stream_matches_daq_config0(recording: Recording):
 
 
 @pytest.mark.hardware
-@pytest.mark.xfail(
-    reason="the recording connects to its LSL streams later than the DAQ starts and loses the first samples",
-    strict=False,
-)
 def test_recording_contains_the_samples_of_the_whole_measurement(recording: Recording):
     config = recording.config_samples
     data = recording.get("data0")
 
-    assert data.time.size > 0.5 * recording.period * config.sampling_rate
+    assert data.time.size > 0.9 * recording.period * config.sampling_rate
 
 
 @pytest.mark.hardware
