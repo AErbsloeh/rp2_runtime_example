@@ -4,7 +4,7 @@ This folder is the place for the design of the FPGA that is connected to the MCU
 ## Enable the FPGA Support
 The runtime can program and control an FPGA connected to the MCU: SPI flash of the FPGA, power, program and reset lines and an SPI middleware for data exchange. The support has to be enabled on both sides:
 1. **Firmware**: Enable `peri_fpga_flash` and `peri_fpga_logic` in `LINK_LIBS` of `../0_firmware/CMakeLists.txt` and uncomment the FPGA block in `hardware_io.h` and `hardware_io.c`. CMake then sets `ADD_FPGA_SUPPORT` and adds `callbacks/fpga_callbacks.c`.
-2. **Python**: The developer of the device declares the FPGA once with `_has_fpga = True` in `DeviceAPI` (`2_api/api/mcu_api.py`), the property `has_fpga` shows it. Without it the FPGA functions of `DeviceAPI` and `FlashFPGA()` raise a `RuntimeError` and the tests with hardware are skipped.
+2. **Python**: The developer of the device declares the FPGA once with `_has_fpga = True` in `DeviceAPI` (`2_api/api/device_api.py`), the property `has_fpga` shows it. Without it the FPGA functions of `DeviceAPI` and `FlashFPGA()` raise a `RuntimeError` and the tests with hardware are skipped.
 
 ## Environment
 The `pyproject.toml` of this folder loads `elasticai-hw-measurements` (from GitHub). Create the environment with `uv sync` (or open the folder with `devenv shell`), then the commands below run in this folder.

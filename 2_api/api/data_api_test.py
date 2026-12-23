@@ -4,7 +4,8 @@ from pathlib import Path
 import numpy as np
 import pytest
 
-from api import DataAcquisitionConfig, DataAPI, DeviceAPI, StreamRecording
+from api import DataAPI, DeviceAPI, StreamRecording
+from api._basics.helper import DataAcquisitionConfig
 
 
 @dataclass(frozen=True)
@@ -75,7 +76,6 @@ def test_recording_creates_one_file_with_all_streams(recording: Recording):
     assert recording.folder in files[0].parents
     assert recording.reader.get_path2file() == str(files[0])
     assert "filt" in recording.reader.get_file_name()
-    # data0/data1: DAQ streams, system: system state of the firmware (1 Hz), filt/util: streams of start_daq()
     assert set(recording.reader.get_overview_datatypes()) == {"filt", "data0", "data1", "system", "util"}
 
 

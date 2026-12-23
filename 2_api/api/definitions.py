@@ -1,12 +1,6 @@
 from enum import IntEnum
 
 
-class BitstreamVendor(IntEnum):
-    AMD = 0x00
-    LATTICE = 0x01
-    CCGM = 0x02
-
-
 class Commands(IntEnum):
     ECHO = 0x00
     RESET = 0x01
@@ -22,16 +16,6 @@ class Commands(IntEnum):
     PROCESS_DATA = 0x0B
     APPLY_DATA = 0x0C
     GET_CHARAC_PROCESSING = 0x0D
-
-
-class DaqDataType(IntEnum):
-    SAMPLE = 0x00
-    CONT_WINDOW = 0x01
-    EVENT_WINDOW = 0x02
-    FEATURE = 0x03
-    EVENT = 0x04
-    CLASS = 0x05
-    SYSTEM = 0x06
 
 
 class CommandsFPGA(IntEnum):

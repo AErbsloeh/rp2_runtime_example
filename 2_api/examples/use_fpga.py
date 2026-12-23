@@ -1,16 +1,15 @@
 from pathlib import Path
 from time import sleep
 
-from api import FlashFPGA, get_path_to_project
+from api import get_path_to_project
+from api.dev import FlashFPGA
 
-# Needs DeviceAPI._has_fpga = True (api/mcu_api.py), the FPGA activated in the firmware (see 1_fpga/README.md)
-# and a design of elasticai.fpga_testing in the FPGA
 
 if __name__ == "__main__":
     do_flash = False
     do_erase = False
     FlashFPGA(vendor="amd").do_reset()
-    dut = FlashFPGA(vendor="amd")  # switches the FPGA off (program mode)
+    dut = FlashFPGA(vendor="amd")
 
     if do_flash:
         path2stream = Path(get_path_to_project()).parent / "1_fpga" / "build"
@@ -29,12 +28,11 @@ if __name__ == "__main__":
             raise ValueError("Bitstream is not equal to the content of the FPGA flash!")
 
     dut.set_fpga_power_state(True)
-    dut.fpga_do_program_reset()  # leaves the program mode, the FPGA loads the bitstream from its flash
+    dut.fpga_do_program_reset()
     dut.fpga_do_logic_reset()
     sleep(2)
     print(dut.get_state())
 
-    # --- Design of elasticai.fpga_testing: echo DUT (DUT 1) behind the SPI middleware
     dut.fpga_select_dut(1)
     header = dut.fpga_read_header()
     print(f"DUT: {header.get_dut_name}, {header.bitwidth_input} bit in, {header.bitwidth_output} bit out")

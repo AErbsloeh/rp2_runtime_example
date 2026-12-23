@@ -1,7 +1,7 @@
 import numpy as np
 import matplotlib.pyplot as plt
 from pathlib import Path
-from logging import basicConfig, DEBUG, INFO
+from logging import basicConfig, INFO
 from api import DataAPI, StreamRecording, get_path_to_project
 
 
@@ -35,12 +35,7 @@ def plot_transient_time(packet: StreamRecording, do_logy: bool = False, show_plo
 def plot_transient_drift(packet: StreamRecording, do_logy: bool = False, show_plot: bool = True) -> None:
     dt = np.diff(packet.time) - 1 / packet.sampling_rate
 
-    drift_time = np.zeros_like(dt)
-    for idx, dt0 in enumerate(dt, start=1):
-        if idx == dt.size:
-            break
-        else:
-            drift_time[idx] = dt0 + drift_time[idx - 1]
+    drift_time = np.cumsum(dt) - dt
 
     plt.figure()
     plt.plot(packet.time[:-1], 1e6 * drift_time, linewidth=1, marker='.', markersize=2)

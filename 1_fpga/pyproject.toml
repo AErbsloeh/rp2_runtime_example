@@ -4,7 +4,7 @@ version = "0.0.1"
 description = "FPGA design framework"
 requires-python = ">=3.13,<3.15"
 dependencies = [
-  "elasticai-hw-measurements",
+  "elasticai-hw-measurements[simulation]",
 ]
 
 [dependency-groups]
