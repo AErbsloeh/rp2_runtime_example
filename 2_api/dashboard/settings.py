@@ -18,6 +18,7 @@ PROJECT_DIR = get_path_to_project()
 PROFILE_FILE = PROJECT_DIR / "run_api.json"
 LAYOUT_FILE = PROJECT_DIR / "plot_config.json"
 UPLOAD_DIR = Path(tempfile.gettempdir()) / "rp2_dashboard_bitstreams"
+BUILD_DIR = PROJECT_DIR.parent / "1_fpga" / "build"
 TWIN_MODULE = "examples.twin_config"
 RESERVED_STREAM_NAMES = ("filt", "util")
 PG_COLORS = {"r": "#ff0000", "g": "#00ff00", "b": "#0000ff", "c": "#00ffff", "m": "#ff00ff", "y": "#ffff00",
@@ -27,7 +28,8 @@ COLOR_PATTERN = re.compile(r"^#[0-9a-fA-F]{6}$")
 PLOT_TYPES = {"data": "data over time", "histogram": "histogram of the sampling period",
               "period": "sampling period over time", "drift": "drift of the timestamps", "util": "utilization (CPU, RAM)"}  # fmt: skip
 FPGA_ACTIONS = {"info": "reading the flash information", "flash": "flashing the bitstream",
-                "check": "checking the flash", "start": "starting the FPGA", "power_off": "switching off the FPGA"}  # fmt: skip
+                "check": "checking the flash", "start": "starting the FPGA", "power_off": "switching off the FPGA",
+                "power_on": "switching on the FPGA power", "program_reset": "program reset of the FPGA", "logic_reset": "logic reset of the FPGA"}  # fmt: skip
 
 
 def number(data: dict, key: str, default, low, high, cast=float, message: str = ""):
@@ -189,14 +191,17 @@ def save_layout(layout: dict) -> None:
 
 
 def list_bitstreams() -> list[dict]:
-    if not UPLOAD_DIR.exists():
-        return []
+    """Bitstreams of 1_fpga/build and the uploaded ones"""
     files = [
-        p for p in sorted(UPLOAD_DIR.iterdir()) if p.is_file() and p.suffix.lower() in (".bit", ".bin")
+        (p, prefix + p.name)
+        for folder, prefix in ((BUILD_DIR, "1_fpga/build/"), (UPLOAD_DIR, ""))
+        if folder.is_dir()
+        for p in sorted(folder.iterdir())
+        if p.is_file() and p.suffix.lower() in (".bit", ".bin")
     ]
     return [
-        {"path": str(p), "name": p.name, "size": p.stat().st_size, "mtime": p.stat().st_mtime}
-        for p in files
+        {"path": str(p), "name": name, "size": p.stat().st_size, "mtime": p.stat().st_mtime}
+        for p, name in files
     ]
 
 
@@ -227,6 +232,22 @@ def validate_fpga(data: dict) -> dict:
             "verify": bool(data.get("verify", True)),
             "start_after": bool(data.get("start_after", True)),
         }
+    return options
+
+
+FPGA_ACCESS_ACTIONS = ("led_on", "led_off", "led_toggle", "header", "run")
+
+
+def validate_fpga_access(data: dict) -> dict:
+    """Input of an access to the running FPGA design"""
+    options = {"name": str(data.get("name", ""))}
+    if options["name"] not in FPGA_ACCESS_ACTIONS:
+        raise ValueError(f"Unknown FPGA access: {options['name']}")
+    if options["name"] in ("header", "run"):
+        options["dut"] = number(data, "dut", 1, 0, 63, int, "DUT has to be in [0, 63]")
+    if options["name"] == "run":
+        options["adr"] = number(data, "adr", 0, 0, 63, int, "Address has to be in [0, 63]")
+        options["value"] = number(data, "value", 0, 0, 0xFFFF, int, "Value has to be in [0, 65535]")
     return options
 
 

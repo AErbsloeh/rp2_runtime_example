@@ -369,6 +369,36 @@ def test_loopback_without_realtime_requests_the_next_block_after_all_results(mon
     assert generator.num_requests >= 3
 
 
+class LossyGenerator(BlockGenerator):
+    """Loses the first block like an inlet which is not connected yet"""
+
+    num_lost = 0
+
+    def push_block(self, num_samples: int) -> None:
+        if not self.num_lost:
+            self.num_lost = num_samples
+            return
+        super().push_block(num_samples)
+
+
+def test_loopback_without_realtime_repeats_a_lost_first_block(monkeypatch):
+    monkeypatch.setattr(
+        streams, "resolve_byprop", lambda *args, **kwargs: [FakeInfo("In", "data", 1, 500.0)]
+    )
+    generator = LossyGenerator(block_size=4)
+    loopback = DeviceLoopback(
+        lambda value: value, "In", realtime=False, generator=generator, block_samples=4
+    )
+
+    loopback.start()
+    _wait_until(lambda: len(loopback._outlet.chunks) >= 2)
+    loopback.stop()
+
+    assert loopback.exception is None
+    assert generator.num_lost == 4
+    assert loopback._outlet.chunks[0] == [[0], [1], [2], [3]]
+
+
 def test_loopback_without_realtime_uses_the_return_value_without_read_results(monkeypatch):
     monkeypatch.setattr(
         streams, "resolve_byprop", lambda *args, **kwargs: [FakeInfo("In", "data", 1, 500.0)]

@@ -18,6 +18,78 @@ def dut():
     yield mcu_api
 
 
+@pytest.fixture
+def fpga(dut: DeviceAPI):
+    if not DeviceAPI._has_fpga:
+        pytest.skip("No FPGA declared (DeviceAPI._has_fpga is False)")
+    dut.set_fpga_power_state(True)
+    dut.fpga_do_program_reset()
+    dut.fpga_do_logic_reset()
+    yield dut
+
+
+def _fpga_received(api: DeviceAPI, frame: bytes) -> bool:
+    shift = api._protocol.bitwidth_data
+    answer = api.fpga_send_data(api._protocol.empty())
+    return int.from_bytes(answer, "big") >> shift == int.from_bytes(frame, "big") >> shift
+
+
+@pytest.mark.fpga
+@pytest.mark.hardware
+@pytest.mark.parametrize("state", [True, False])
+def test_fpga_control_led(fpga: DeviceAPI, state: bool):
+    fpga.fpga_control_led(state)
+    assert _fpga_received(fpga, fpga._protocol.set_led(state))
+
+
+@pytest.mark.fpga
+@pytest.mark.hardware
+def test_fpga_toggle_led(fpga: DeviceAPI):
+    fpga.fpga_toggle_led()
+    assert _fpga_received(fpga, fpga._protocol.toggle_led())
+
+
+@pytest.mark.fpga
+@pytest.mark.hardware
+def test_fpga_read_header_of_echo_dut(fpga: DeviceAPI):
+    fpga.fpga_select_dut(1)
+    header = fpga.fpga_read_header()
+    assert header.get_dut_name == "Echo"
+    assert header.dut_id == 0x0123_4567
+    assert (header.num_inputs, header.num_outputs) == (1, 1)
+    assert (header.bitwidth_input, header.bitwidth_output) == (16, 16)
+
+
+@pytest.mark.fpga
+@pytest.mark.hardware
+@pytest.mark.parametrize("value", [0, 1, 0xBEEF, 0xFFFF])
+def test_fpga_echo_dut(fpga: DeviceAPI, value: int):
+    fpga.fpga_select_dut(1)
+    fpga.fpga_write_data(0, value)
+    fpga.fpga_start_test()
+    assert fpga.fpga_read_data(0) == value
+
+
+@pytest.mark.fpga
+@pytest.mark.hardware
+def test_fpga_logic_reset(fpga: DeviceAPI):
+    fpga.fpga_select_dut(1)
+    fpga.fpga_write_data(0, 0xBEEF)
+    fpga.fpga_start_test()
+    assert fpga.fpga_read_data(0) == 0xBEEF
+    fpga.fpga_do_logic_reset()
+    assert fpga.fpga_read_data(0) == 123
+
+
+@pytest.mark.fpga
+@pytest.mark.hardware
+def test_fpga_program_reset(fpga: DeviceAPI):
+    fpga.fpga_do_program_reset()
+    fpga.fpga_do_logic_reset()
+    fpga.fpga_select_dut(1)
+    assert fpga.fpga_read_header().dut_id == 0x0123_4567
+
+
 @pytest.mark.hardware
 def test_num_bytes(dut: DeviceAPI):
     assert dut.total_num_bytes == dut._num_bytes_head + dut._num_bytes_data

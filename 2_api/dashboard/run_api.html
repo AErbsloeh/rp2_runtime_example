@@ -493,6 +493,28 @@
     <!-- ===== tab: FPGA -->
     <div class="panel hidden" data-panel="fpga">
       <section class="card">
+        <h2>FPGA</h2>
+        <div class="buttons">
+          <button type="button" class="needs-fpga primary" data-fpga="start">Start FPGA (all steps)</button>
+        </div>
+        <h3>Single steps</h3>
+        <div class="buttons" style="margin-top:0">
+          <button type="button" class="needs-fpga" data-fpga="power_on">Power on</button>
+          <button type="button" class="needs-fpga" data-fpga="power_off">Power off</button>
+          <button type="button" class="needs-fpga" data-fpga="program_reset">Program reset</button>
+          <button type="button" class="needs-fpga" data-fpga="logic_reset">Logic reset</button>
+        </div>
+        <div class="hint">Start FPGA does power on, program reset and logic reset. Program reset: the FPGA loads the bitstream from the flash again (needed after power on). Logic reset: the registers of the loaded design are reset (reset pin).</div>
+        <h3>LED</h3>
+        <div class="buttons" style="margin-top:0">
+          <button type="button" data-fpga-access="led_on" class="needs-fpga-design">LED on</button>
+          <button type="button" data-fpga-access="led_off" class="needs-fpga-design">LED off</button>
+          <button type="button" data-fpga-access="led_toggle" class="needs-fpga-design">Toggle LED</button>
+        </div>
+        <div class="field-error" id="fpga-led-hint"></div>
+      </section>
+
+      <section class="card">
         <div class="chart-head"><h2>Bitstream</h2><button type="button" class="small" id="btn-fpga-files">Refresh</button></div>
         <label for="fpga-file" style="margin-top:0">File</label>
         <select id="fpga-file"></select>
@@ -516,8 +538,6 @@
         </div>
         <div class="buttons">
           <button type="button" class="needs-fpga" data-fpga="info">Read flash info</button>
-          <button type="button" class="needs-fpga" data-fpga="start">Start FPGA</button>
-          <button type="button" class="needs-fpga" data-fpga="power_off">Switch off FPGA</button>
         </div>
         <div class="hint">Needs a firmware with FPGA support (ADD_FPGA_SUPPORT). Reading, flashing and checking the flash use FlashFPGA, which switches the FPGA off and into program mode first. A running FPGA job cannot be stopped.</div>
       </section>
@@ -528,6 +548,23 @@
         <div class="progress"><div id="fpga-progress"></div></div>
         <div class="hint" id="fpga-progress-text"></div>
         <dl class="kv" id="fpga-info"></dl>
+      </section>
+
+      <section class="card">
+        <h2>Test design</h2>
+        <div class="cols3">
+          <div><label for="fpga-dut" style="margin-top:0">DUT number</label><input id="fpga-dut" value="1" inputmode="numeric"></div>
+          <div><label for="fpga-adr" style="margin-top:0">Address</label><input id="fpga-adr" value="0" inputmode="numeric"></div>
+          <div><label for="fpga-value" style="margin-top:0">Value</label><input id="fpga-value" value="1234" inputmode="numeric"></div>
+        </div>
+        <div class="buttons">
+          <button type="button" class="needs-fpga-design" data-fpga-access="header">Read header</button>
+          <button type="button" class="needs-fpga-design" data-fpga-access="run">Write, start and read</button>
+        </div>
+        <div class="field-error" id="fpga-access-error"></div>
+        <div class="result" id="fpga-access-result"></div>
+        <dl class="kv" id="fpga-header"></dl>
+        <div class="hint">Talks to the running design with VerilogProtocol (fpga_read_header, fpga_write_data, fpga_start_test, fpga_read_data). Start the FPGA first, reading or writing the flash switches it off.</div>
       </section>
     </div>
 
@@ -1187,7 +1224,7 @@ async function loadBitstreams() {
     if (!bitstreams.length) sel.add(new Option("– no bitstream found –", ""));
     for (const f of bitstreams) sel.add(new Option(`${f.name} (${fmt(f.size / 1024, 0)} kB, ${new Date(f.mtime * 1000).toLocaleString("en-GB")})`, f.path));
     if (bitstreams.some((f) => f.path === cur)) sel.value = cur;
-    $("fpga-files-hint").textContent = bitstreams.length ? "Uploaded bitstreams (kept until the computer restarts)." : "Upload a *.bit or *.bin file first.";
+    $("fpga-files-hint").textContent = bitstreams.length ? "Bitstreams of 1_fpga/build and uploaded files (uploads are kept until the computer restarts)." : "Build the design in 1_fpga or upload a *.bit or *.bin file.";
   } catch (e) { $("fpga-error").textContent = e.message; }
 }
 $("btn-fpga-files").onclick = loadBitstreams;
@@ -1219,10 +1256,42 @@ async function runFpga(action) {
 }
 $("btn-fpga-flash").onclick = () => runFpga("flash");
 document.querySelectorAll("[data-fpga]").forEach((b) => (b.onclick = () => runFpga(b.dataset.fpga)));
-const FPGA_ACTION_NAMES = { info: "Read flash info", flash: "Flash bitstream", check: "Check flash", start: "Start FPGA", power_off: "Switch off FPGA" };
+document.querySelectorAll("[data-fpga-access]").forEach((b) => (b.onclick = async () => {
+  const name = b.dataset.fpgaAccess;
+  $("fpga-access-error").textContent = $("fpga-led-hint").textContent = "";
+  if (name === "run") $("fpga-access-result").replaceChildren();
+  b.disabled = true;
+  try {
+    const r = await post("/api/fpga/access", { name, dut: $("fpga-dut").value, adr: $("fpga-adr").value, value: $("fpga-value").value });
+    if (name === "header") showHeader(r.header);
+    if (name === "run") showResult($("fpga-access-result"), true, `Read ${r.value} (0x${r.value.toString(16).toUpperCase().padStart(4, "0")})`);
+  } catch (e) { $(name.startsWith("led_") ? "fpga-led-hint" : "fpga-access-error").textContent = e.message; }
+  b.disabled = false; refreshStatus();
+}));
+function showHeader(h) {
+  const dl = $("fpga-header");
+  dl.replaceChildren();
+  const rows = [["ID", "0x" + h.dut_id], ["Type", h.type], ["DUTs in the design", h.num_duts],
+                ["Inputs", `${h.num_inputs} × ${h.bitwidth_input} bit`], ["Outputs", `${h.num_outputs} × ${h.bitwidth_output} bit`]];
+  for (const [k, v] of rows) { const dt = document.createElement("dt"); dt.textContent = k; const dd = document.createElement("dd"); dd.textContent = v; dl.append(dt, dd); }
+}
+function fpgaPhase(job) {
+  const p = job.progress || {}, desc = p.desc || "";
+  const name = ["Erasing", "Flashing", "Checking"].find((word) => desc.startsWith(word))?.toUpperCase()
+    || { info: "READING FLASH", flash: "PREPARING", check: "CHECKING", start: "STARTING FPGA", power_off: "SWITCHING OFF", power_on: "SWITCHING ON", program_reset: "PROGRAM RESET", logic_reset: "LOGIC RESET" }[job.options.action];
+  return p.total ? `${name} ${Math.floor((100 * p.done) / p.total)} %` : name;
+}
+const FPGA_ACTION_NAMES = { info: "Read flash info", flash: "Flash bitstream", check: "Check flash", start: "Start FPGA", power_off: "Power off", power_on: "Power on", program_reset: "Program reset", logic_reset: "Logic reset" };
 function renderFpga(s) {
   const job = s.jobs.fpga, running = !!(job && job.running);
   document.querySelectorAll(".needs-fpga").forEach((b) => (b.disabled = !s.connected || !!s.busy));
+  document.querySelectorAll(".needs-fpga-design").forEach((b) => (b.disabled = !s.connected || !s.has_fpga || !!s.busy));
+  if (s.connected && !s.has_fpga) $("fpga-led-hint").textContent = "No FPGA declared (DeviceAPI._has_fpga is False)";
+  if (running) {
+    $("t-system").textContent = $("d-system").textContent = fpgaPhase(job);
+    $("state-time").textContent = "FPGA job";
+    setChip("good", `FPGA ${fpgaPhase(job)} · ` + s.target, true);
+  }
   const dot = $("fpga-state").firstElementChild, text = $("fpga-state").lastElementChild;
   if (!job) { dot.className = "dot"; text.textContent = s.connected ? "No job yet" : "Not connected"; }
   else {
@@ -1233,7 +1302,7 @@ function renderFpga(s) {
   const p = job && job.progress;
   const share = p && p.total ? p.done / p.total : 0;
   $("fpga-progress").style.width = (100 * share).toFixed(1) + "%";
-  $("fpga-progress-text").textContent = p && p.total ? `${p.desc}: ${p.done} / ${p.total} pages (${fmt(100 * share, 0)} %)` : "";
+  $("fpga-progress-text").textContent = p && p.total ? `${p.desc}: ${p.done} / ${p.total} pages (${fmt(100 * share, 0)} %)` : running && p && p.desc ? p.desc + " …" : "";
   const info = job && job.result && job.result.flash, dl = $("fpga-info");
   const key = JSON.stringify(info || {});
   if (dl.dataset.key !== key) {

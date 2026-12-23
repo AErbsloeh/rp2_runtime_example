@@ -28,6 +28,7 @@ from .settings import (
     save_upload,
     validate_daq,
     validate_fpga,
+    validate_fpga_access,
     validate_layout,
     validate_plot,
     validate_settings,
@@ -148,6 +149,10 @@ POST_ROUTES = {
     "/api/daq/start": lambda d: {"ok": True, "options": SESSION.run(SESSION.start_daq, validate_daq(d))},
     "/api/daq/stop": lambda d: SESSION.stop_job("daq") or {"ok": True},
     "/api/layout": store_layout,
+    "/api/fpga/access": lambda d: {
+        "ok": True,
+        **SESSION.run(SESSION.fpga_access, validate_fpga_access(d)),
+    },
     "/api/fpga/run": lambda d: {"ok": True, "options": SESSION.run(SESSION.start_fpga, validate_fpga(d))},
     "/api/twin/start": lambda d: {
         "ok": True,
