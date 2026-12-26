@@ -40,7 +40,7 @@ class FakeMiddleware:
     """Model of middleware.v with the echo DUT, the answer comes with the next transmission"""
 
     def __init__(self) -> None:
-        self.sel, self.din, self.dout, self.led = 0, 0, 0, True
+        self.sel, self.din, self.dout, self.led = 0, 0, 0, False
         self.sent: list[int] = []
         self._answer = 0
         self.busy, self.done, self.results = False, False, 0
@@ -55,12 +55,12 @@ class FakeMiddleware:
         cmd, adr, val = frame >> 22, (frame >> 16) & 0x3F, frame & 0xFFFF
         if cmd == 0:
             if adr & 2:
-                self.sel = (val >> 1) & 1
-            if adr & 1 and self.sel == 1 and not self.busy:
+                if self.sel != val >> 1:  # a DUT which is not selected is in reset
+                    self.dout, self.busy, self.done, self.results = 0, False, False, 0
+                self.sel = val >> 1
+            if adr & 1 and self.sel == 0 and not self.busy:
                 self.dout, self.done = self.din, True
                 self.results += 1
-            if adr & 16:
-                self.dout, self.busy, self.done, self.results = 0, False, False, 0
             if adr & 4:
                 self.led = bool(val & 1)
             if adr & 8:
@@ -70,14 +70,14 @@ class FakeMiddleware:
         out = (
             (self._info() >> (16 * (adr % 16))) & 0xFFFF
             if cmd == 3
-            else (self.dout if self.sel == 1 else 123)
+            else (self.dout if self.sel == 0 else 0)
         )
         self._answer = (cmd << 22) | (adr << 16) | out
         return reply.to_bytes(3, "big")
 
     def _info(self) -> int:
         """Header (128 bit), status and number of results"""
-        return self._head | (self.results << 144) | (self.done << 129) | (self.busy << 128)
+        return self._head | (self.results << 132) | (self.done << 129) | (self.busy << 128)
 
 
 @pytest.fixture
@@ -91,19 +91,21 @@ def fake_fpga(monkeypatch):
 
 
 def test_fpga_echo_dut_returns_the_written_data(fake_fpga):
-    fake_fpga.fpga_select_dut(1)
+    fake_fpga.fpga_select_dut(0)
     for value in (0, 1, 0xBEEF, 0xFFFF):
         fake_fpga.fpga_write_data(0, value)
         fake_fpga.fpga_start_test()
         assert fake_fpga.fpga_read_data(0) == value
 
 
-def test_fpga_read_without_selected_dut_gets_the_default_value(fake_fpga):
-    assert fake_fpga.fpga_read_data(0) == 123
+def test_fpga_first_dut_is_selected_after_a_reset(fake_fpga):
+    fake_fpga.fpga_write_data(0, 0xBEEF)
+    fake_fpga.fpga_start_test()
+    assert fake_fpga.fpga_read_data(0) == 0xBEEF
 
 
 def test_fpga_header_of_the_echo_dut(fake_fpga):
-    fake_fpga.fpga_select_dut(1)
+    fake_fpga.fpga_select_dut(0)
 
     header = fake_fpga.fpga_read_header()
 
@@ -114,7 +116,7 @@ def test_fpga_header_of_the_echo_dut(fake_fpga):
 
 
 def test_fpga_status_of_the_echo_dut(fake_fpga):
-    fake_fpga.fpga_select_dut(1)
+    fake_fpga.fpga_select_dut(0)
     assert not fake_fpga.fpga_get_status().is_done
 
     fake_fpga.fpga_start_test()
@@ -122,7 +124,8 @@ def test_fpga_status_of_the_echo_dut(fake_fpga):
     status = fake_fpga.fpga_wait_until_ready()
     assert (status.is_busy, status.is_done, status.num_results) == (False, True, 2)
 
-    fake_fpga.fpga_stop_test()
+    fake_fpga.fpga_select_dut(63)
+    fake_fpga.fpga_select_dut(0)
     status = fake_fpga.fpga_get_status()
     assert (status.is_busy, status.is_done, status.num_results) == (False, False, 0)
 
@@ -148,7 +151,7 @@ def test_fpga_transfer_data_rejects_incomplete_frames(fake_fpga):
 
 
 def test_fpga_answer_of_another_request_is_rejected(fake_fpga):
-    fake_fpga.fpga_select_dut(1)
+    fake_fpga.fpga_select_dut(0)
     original = fake_fpga.middleware.transfer
     fake_fpga.fpga_send_frame = lambda data: (
         b"\x00\x00\x00" if len(fake_fpga.middleware.sent) % 2 else original(data)
@@ -362,7 +365,6 @@ def test_has_fpga_can_only_be_read():
         ("fpga_select_dut", (1,)),
         ("fpga_write_data", (0, 1)),
         ("fpga_start_test", ()),
-        ("fpga_stop_test", ()),
         ("fpga_get_status", ()),
         ("fpga_wait_until_ready", ()),
         ("fpga_read_data", (0,)),
@@ -449,7 +451,7 @@ def test_check_starting_address_in_range(dut: FlashFPGA):
 @pytest.mark.fpga
 @pytest.mark.hardware
 def test_check_starting_address_out_of_range(dut: FlashFPGA):
-    stimuli = [randint(a=-100, b=0) for _ in range(10)]
+    stimuli = [randint(a=-100, b=-1) for _ in range(10)]
     stimuli.extend([randint(a=2**32, b=2**32 + 100) for _ in range(10)])
     for val in stimuli:
         try:

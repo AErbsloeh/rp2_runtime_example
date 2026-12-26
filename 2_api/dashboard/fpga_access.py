@@ -4,7 +4,7 @@ from elasticai.fpga_testing import ConfigurationDUT, InterfaceRunner, StatusDUT
 from elasticai.fpga_testing.definitions import ConfigurationID
 
 NUM_ADDRESSES = 64  # 6 bit address in the frame
-MAX_CYCLES = 2**20 - 1  # Value of the cycle counter after an overflow
+MAX_CYCLES = 2**18 - 1  # Value of the cycle counter after an overflow
 # These skeletons of elasticai.fpga_testing have their values at the upper bits of the data field, all others at the lower
 UPPER_BITS = (ConfigurationID.Echo, ConfigurationID.RAM, ConfigurationID.MULT, ConfigurationID.MAC)
 
@@ -30,7 +30,7 @@ def list_duts(device: InterfaceRunner) -> list[dict]:
 def read_header(device: InterfaceRunner, slot: int) -> ConfigurationDUT:
     """Selecting the DUT and reading its header"""
     header = device.get_dut_config(slot)
-    if not 0 < slot <= header.num_duts:
+    if not 0 <= slot < header.num_duts:
         raise ValueError(f"There is no DUT {slot}, the design has {header.num_duts} DUT(s)")
     return header
 

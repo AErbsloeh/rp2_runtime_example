@@ -52,7 +52,7 @@ def test_fpga_toggle_led(fpga: DeviceAPI):
 @pytest.mark.fpga
 @pytest.mark.hardware
 def test_fpga_read_header_of_echo_dut(fpga: DeviceAPI):
-    fpga.fpga_select_dut(1)
+    fpga.fpga_select_dut(0)
     header = fpga.fpga_read_header()
     assert header.get_dut_name == "Echo"
     assert header.dut_id == 0xFF29_6CC9_928B_93D7
@@ -64,7 +64,7 @@ def test_fpga_read_header_of_echo_dut(fpga: DeviceAPI):
 @pytest.mark.hardware
 @pytest.mark.parametrize("value", [0, 1, 0xBEEF, 0xFFFF])
 def test_fpga_echo_dut(fpga: DeviceAPI, value: int):
-    fpga.fpga_select_dut(1)
+    fpga.fpga_select_dut(0)
     fpga.fpga_write_data(0, value)
     fpga.fpga_start_test()
     assert fpga.fpga_read_data(0) == value
@@ -72,14 +72,15 @@ def test_fpga_echo_dut(fpga: DeviceAPI, value: int):
 
 @pytest.mark.fpga
 @pytest.mark.hardware
-def test_fpga_status_and_stop(fpga: DeviceAPI):
-    fpga.fpga_select_dut(1)
+def test_fpga_status_and_reset(fpga: DeviceAPI):
+    fpga.fpga_select_dut(0)
     fpga.fpga_write_data(0, 0xBEEF)
     fpga.fpga_start_test()
     status = fpga.fpga_wait_until_ready()
     assert (status.is_done, status.num_results) == (True, 1)
     assert fpga.fpga_read_header().clock_cycles == 1
-    fpga.fpga_stop_test()
+    fpga.fpga_do_logic_reset()
+    fpga.fpga_select_dut(0)
     status = fpga.fpga_get_status()
     assert (status.is_busy, status.is_done, status.num_results) == (False, False, 0)
     assert fpga.fpga_read_data(0) == 0
@@ -88,12 +89,12 @@ def test_fpga_status_and_stop(fpga: DeviceAPI):
 @pytest.mark.fpga
 @pytest.mark.hardware
 def test_fpga_logic_reset(fpga: DeviceAPI):
-    fpga.fpga_select_dut(1)
+    fpga.fpga_select_dut(0)
     fpga.fpga_write_data(0, 0xBEEF)
     fpga.fpga_start_test()
     assert fpga.fpga_read_data(0) == 0xBEEF
     fpga.fpga_do_logic_reset()
-    assert fpga.fpga_read_data(0) == 123
+    assert fpga.fpga_read_data(0) == 0
 
 
 @pytest.mark.fpga
@@ -101,7 +102,7 @@ def test_fpga_logic_reset(fpga: DeviceAPI):
 def test_fpga_program_reset(fpga: DeviceAPI):
     fpga.fpga_do_program_reset()
     fpga.fpga_do_logic_reset()
-    fpga.fpga_select_dut(1)
+    fpga.fpga_select_dut(0)
     assert fpga.fpga_read_header().dut_id == 0xFF29_6CC9_928B_93D7
 
 

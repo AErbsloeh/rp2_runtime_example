@@ -246,7 +246,7 @@ def validate_fpga_access(data: dict) -> dict:
     if options["name"] not in FPGA_ACCESS_ACTIONS:
         raise ValueError(f"Unknown FPGA access: {options['name']}")
     if options["name"] in ("header", "status", "stop", "run"):
-        options["dut"] = number(data, "dut", 1, 1, 63, int, "DUT has to be in [1, 63]")
+        options["dut"] = number(data, "dut", 0, 0, 62, int, "DUT has to be in [0, 62]")
     if options["name"] == "run":
         options["values"] = parse_values(str(data.get("values", "")))
         for key in ("adr_write", "adr_read"):

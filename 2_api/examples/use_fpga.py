@@ -33,7 +33,7 @@ if __name__ == "__main__":
     sleep(2)
     print(dut.get_state())
 
-    dut.fpga_select_dut(1)
+    dut.fpga_select_dut(0)
     header = dut.fpga_read_header()
     print(f"DUT: {header.get_dut_name}, {header.bitwidth_input} bit in, {header.bitwidth_output} bit out")
 

@@ -227,7 +227,8 @@ class DeviceBase(BasicAPI):
         return b"".join(self.fpga_send_frame(frame) for frame in self._protocol.split(data))
 
     def fpga_select_dut(self, index: int) -> None:
-        """Selecting the DUT (device under test) of the FPGA design, 0 = no DUT, 1 = first DUT (e.g. echo)
+        """Selecting the DUT (device under test) of the FPGA design, 0 = first DUT (e.g. echo), which is selected after
+        a reset. A DUT which is not selected is in reset
         :param index:   Integer with the number of the DUT
         """
         self.fpga_send_frame(self._protocol.select_dut(index))
@@ -242,10 +243,6 @@ class DeviceBase(BasicAPI):
     def fpga_start_test(self) -> None:
         """Starting the selected DUT with the written data (trigger), ignored by the FPGA while the DUT is busy"""
         self.fpga_send_frame(self._protocol.trigger())
-
-    def fpga_stop_test(self) -> None:
-        """Stopping the selected DUT, which resets it (write its data again before the next start)"""
-        self.fpga_send_frame(self._protocol.stop())
 
     def fpga_get_status(self) -> "StatusDUT":
         """Reading the status of the selected DUT

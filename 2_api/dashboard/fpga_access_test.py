@@ -32,13 +32,11 @@ class FakeFPGA:
     def _transfer(self, data: bytes) -> bytes:
         frame, reply = int.from_bytes(data, "big"), self.answer
         cmd, adr, value = frame >> 22, (frame >> 16) & 0x3F, frame & 0xFFFF
-        dut = self.duts[self.sel - 1] if 0 < self.sel <= len(self.duts) else None
+        dut = self.duts[self.sel] if self.sel < len(self.duts) else None
         output = 0
         if cmd == 0:
             if adr & 2 and self.sel != value >> 1:
                 self.sel = value >> 1
-                self._reset()
-            if adr & 16:
                 self._reset()
             if adr & 1 and dut and not self.busy:
                 self.outputs = dut["run"](self.memory)
@@ -60,7 +58,7 @@ class FakeFPGA:
         if dut:
             head = (0xABCD << 64) | (dut["type"] << 34) | (dut["num_in"] << 22) | (dut["num_out"] << 10)
             head |= (dut["bits_in"] << 5) | dut["bits_out"]
-        status = (self.results << 16) | (self.done << 1) | bool(self.busy)
+        status = (self.results << 4) | (self.done << 1) | bool(self.busy)
         return (status << 128) | (self.cycles << 44) | (len(self.duts) << 38) | head
 
 
@@ -90,9 +88,9 @@ RAM = make_dut(ConfigurationID.RAM, 60, 60, 8, 8, lambda memory: {})
 def test_list_of_duts() -> None:
     duts = fpga_access.list_duts(InterfaceRunner(FakeFPGA(ECHO, MULT, NETWORK)))
     assert [(dut["slot"], dut["type"]) for dut in duts] == [
-        (1, "Echo"),
-        (2, "MULT"),
-        (3, "NeuralNetworks"),
+        (0, "Echo"),
+        (1, "MULT"),
+        (2, "NeuralNetworks"),
     ]
     assert duts[1]["dut_id"] == "000000000000ABCD"
 
@@ -107,14 +105,14 @@ def test_list_of_duts() -> None:
     ],
 )
 def test_run(dut: dict, values: list[int], is_signed: bool, outputs: list[int]) -> None:
-    result = fpga_access.run_dut(InterfaceRunner(FakeFPGA(dut)), 1, values, is_signed=is_signed)
+    result = fpga_access.run_dut(InterfaceRunner(FakeFPGA(dut)), 0, values, is_signed=is_signed)
     assert result["values"] == outputs
     assert (result["status"]["done"], result["status"]["clock_cycles"]) == (True, 42)
 
 
 def test_ram_is_read_without_a_run() -> None:
     result = fpga_access.run_dut(
-        InterfaceRunner(FakeFPGA(RAM)), 1, [7, -8], adr_write=5, adr_read=5, num_outputs=2, is_signed=True
+        InterfaceRunner(FakeFPGA(RAM)), 0, [7, -8], adr_write=5, adr_read=5, num_outputs=2, is_signed=True
     )
     assert result["values"] == [7, -8]
     assert not result["status"]["done"]
@@ -123,25 +121,25 @@ def test_ram_is_read_without_a_run() -> None:
 def test_run_which_does_not_end_can_be_stopped() -> None:
     device = InterfaceRunner(FakeFPGA(NETWORK | {"polls": 10**9}))
     with pytest.raises(RuntimeError, match="still busy after 0.01 s"):
-        fpga_access.run_dut(device, 1, [1, 2, 3], timeout=0.01)
-    assert fpga_access.read_status(device, 1)["busy"]
-    assert not fpga_access.stop_dut(device, 1)["busy"]
+        fpga_access.run_dut(device, 0, [1, 2, 3], timeout=0.01)
+    assert fpga_access.read_status(device, 0)["busy"]
+    assert not fpga_access.stop_dut(device, 0)["busy"]
 
 
 def test_run_without_result() -> None:
     dut = make_dut(ConfigurationID.Preprocessor, 1, 1, 12, 12, lambda memory: {})
     with pytest.raises(RuntimeError, match="no result"):
-        fpga_access.run_dut(InterfaceRunner(FakeFPGA(dut)), 1, [1])
+        fpga_access.run_dut(InterfaceRunner(FakeFPGA(dut)), 0, [1])
 
 
 @pytest.mark.parametrize(
     "arguments, message",
     [
-        ({"slot": 2, "values": [1]}, "There is no DUT 2"),
-        ({"slot": 1, "values": [256]}, "does not fit into 8 bit"),
-        ({"slot": 1, "values": [128], "is_signed": True}, "possible are -128 to 127"),
-        ({"slot": 1, "values": [1, 2], "adr_write": 63}, "inputs need the addresses 63 to 64"),
-        ({"slot": 1, "values": [1], "num_outputs": 33}, "outputs need the addresses 0 to 65"),
+        ({"slot": 1, "values": [1]}, "There is no DUT 1"),
+        ({"slot": 0, "values": [256]}, "does not fit into 8 bit"),
+        ({"slot": 0, "values": [128], "is_signed": True}, "possible are -128 to 127"),
+        ({"slot": 0, "values": [1, 2], "adr_write": 63}, "inputs need the addresses 63 to 64"),
+        ({"slot": 0, "values": [1], "num_outputs": 33}, "outputs need the addresses 0 to 65"),
     ],
 )
 def test_wrong_input(arguments: dict, message: str) -> None:
