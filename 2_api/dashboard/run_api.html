@@ -88,6 +88,7 @@
   #info-streams td:nth-child(2) { text-align: left; } #info-streams ~ * , .table-wrap table thead th:nth-child(2) { text-align: left; }
   .result { margin-top: 8px; font-size: 13px; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; display: flex; gap: 8px; align-items: center; }
   .result:empty { display: none; }
+  .dut-table th, .dut-table td { text-align: left; } .dut-table tbody tr[data-slot] { cursor: pointer; } .dut-table tr.selected td { background: var(--surface-0); font-weight: 600; }
   .badge { display: inline-flex; width: 18px; height: 18px; border-radius: 50%; align-items: center; justify-content: center; font-size: 11px; font-weight: 700; color: #fff; flex: none; }
   .badge.good { background: var(--good); } .badge.critical { background: var(--critical); } .badge.warning { background: var(--warning); color: #191919; }
   .badge.neutral { background: var(--text-secondary); }
@@ -552,19 +553,38 @@
 
       <section class="card">
         <h2>Test design</h2>
-        <div class="cols3">
-          <div><label for="fpga-dut" style="margin-top:0">DUT number</label><input id="fpga-dut" value="1" inputmode="numeric"></div>
-          <div><label for="fpga-adr" style="margin-top:0">Address</label><input id="fpga-adr" value="0" inputmode="numeric"></div>
-          <div><label for="fpga-value" style="margin-top:0">Value</label><input id="fpga-value" value="1234" inputmode="numeric"></div>
+        <div class="table-wrap">
+          <table class="dut-table">
+            <thead><tr><th>DUT</th><th>Type</th><th>Inputs</th><th>Outputs</th><th>ID</th></tr></thead>
+            <tbody id="fpga-duts"><tr><td colspan="5" class="empty-list">List the DUTs of the design, a click selects one</td></tr></tbody>
+          </table>
         </div>
         <div class="buttons">
+          <button type="button" class="needs-fpga-design" data-fpga-access="duts">List DUTs</button>
+        </div>
+        <div class="cols3" style="margin-top:12px">
+          <div><label for="fpga-dut" style="margin-top:0">DUT number</label><input id="fpga-dut" value="1" inputmode="numeric"></div>
+          <div><label for="fpga-adr-write" style="margin-top:0">Write from address</label><input id="fpga-adr-write" value="0" inputmode="numeric"></div>
+          <div><label for="fpga-adr-read" style="margin-top:0">Read from address</label><input id="fpga-adr-read" value="0" inputmode="numeric"></div>
+        </div>
+        <label for="fpga-values">Input values (separated by comma or space, decimal or 0x...)</label>
+        <input id="fpga-values" value="1234" spellcheck="false">
+        <div class="cols3" style="margin-top:12px">
+          <div><label for="fpga-num-outputs" style="margin-top:0">Number of outputs</label><input id="fpga-num-outputs" placeholder="all" inputmode="numeric"></div>
+          <div><label for="fpga-timeout" style="margin-top:0">Timeout [s]</label><input id="fpga-timeout" value="1" inputmode="decimal"></div>
+        </div>
+        <div class="options"><label><input type="checkbox" id="fpga-signed"> Signed values</label></div>
+        <div class="buttons">
+          <button type="button" class="primary needs-fpga-design" data-fpga-access="run">Write, start and read</button>
           <button type="button" class="needs-fpga-design" data-fpga-access="header">Read header</button>
-          <button type="button" class="needs-fpga-design" data-fpga-access="run">Write, start and read</button>
+          <button type="button" class="needs-fpga-design" data-fpga-access="status">Read status</button>
+          <button type="button" class="needs-fpga-design" data-fpga-access="stop">Stop</button>
         </div>
         <div class="field-error" id="fpga-access-error"></div>
         <div class="result" id="fpga-access-result"></div>
+        <dl class="kv" id="fpga-status"></dl>
         <dl class="kv" id="fpga-header"></dl>
-        <div class="hint">Talks to the running design with VerilogProtocol (fpga_read_header, fpga_write_data, fpga_start_test, fpga_read_data). Start the FPGA first, reading or writing the flash switches it off.</div>
+        <div class="hint">Start the FPGA first, reading or writing the flash switches it off. The outputs are read when the DUT is ready. A RAM has no run, it is only written and read. Selecting another DUT, List DUTs and Stop reset the DUT, so its inputs and results are lost.</div>
       </section>
     </div>
 
@@ -1259,22 +1279,53 @@ document.querySelectorAll("[data-fpga]").forEach((b) => (b.onclick = () => runFp
 document.querySelectorAll("[data-fpga-access]").forEach((b) => (b.onclick = async () => {
   const name = b.dataset.fpgaAccess;
   $("fpga-access-error").textContent = $("fpga-led-hint").textContent = "";
-  if (name === "run") $("fpga-access-result").replaceChildren();
+  if (!name.startsWith("led_")) { $("fpga-access-result").replaceChildren(); $("fpga-status").replaceChildren(); }
   b.disabled = true;
   try {
-    const r = await post("/api/fpga/access", { name, dut: $("fpga-dut").value, adr: $("fpga-adr").value, value: $("fpga-value").value });
+    const r = await post("/api/fpga/access", { name, dut: $("fpga-dut").value, values: $("fpga-values").value,
+      adr_write: $("fpga-adr-write").value, adr_read: $("fpga-adr-read").value, num_outputs: $("fpga-num-outputs").value,
+      signed: $("fpga-signed").checked, timeout: $("fpga-timeout").value });
     if (name === "header") showHeader(r.header);
-    if (name === "run") showResult($("fpga-access-result"), true, `Read ${r.value} (0x${r.value.toString(16).toUpperCase().padStart(4, "0")})`);
+    if (name === "duts") showDuts(r.duts);
+    if (name === "run") showResult($("fpga-access-result"), true, outputText(r.values, r.bitwidth));
+    if (r.status) showStatus(r.status);
   } catch (e) { $(name.startsWith("led_") ? "fpga-led-hint" : "fpga-access-error").textContent = e.message; }
   b.disabled = false; refreshStatus();
 }));
-function showHeader(h) {
-  const dl = $("fpga-header");
+function fillList(dl, rows) {
   dl.replaceChildren();
-  const rows = [["ID", "0x" + h.dut_id], ["Type", h.type], ["DUTs in the design", h.num_duts],
-                ["Inputs", `${h.num_inputs} × ${h.bitwidth_input} bit`], ["Outputs", `${h.num_outputs} × ${h.bitwidth_output} bit`]];
   for (const [k, v] of rows) { const dt = document.createElement("dt"); dt.textContent = k; const dd = document.createElement("dd"); dd.textContent = v; dl.append(dt, dd); }
 }
+function showHeader(h) {
+  fillList($("fpga-header"), [["ID", "0x" + h.dut_id], ["Type", h.type], ["DUTs in the design", h.num_duts],
+    ["Inputs", `${h.num_inputs} × ${h.bitwidth_input} bit`], ["Outputs", `${h.num_outputs} × ${h.bitwidth_output} bit`]]);
+}
+function showStatus(s) {
+  fillList($("fpga-status"), [["State", s.busy ? "busy" : s.done ? "ready, last run has a result" : "ready, no result"],
+    ["Clock cycles of the last run", s.overflow ? "overflow, more than 1048574" : s.clock_cycles || "no value"],
+    ["Results since the selection", s.num_results], ["Takes new data (MOD_RDY)", s.ready ? "yes" : "no"]]);
+}
+function outputText(values, bitwidth) {
+  const digits = Math.ceil((bitwidth || 16) / 4), range = 2 ** (bitwidth || 16);
+  const hex = values.map((v) => "0x" + (v < 0 ? v + range : v).toString(16).toUpperCase().padStart(digits, "0"));
+  return `Read ${values.join(", ")} (${hex.join(", ")})`;
+}
+function markDut() {
+  document.querySelectorAll("#fpga-duts tr").forEach((tr) => tr.classList.toggle("selected", tr.dataset.slot === $("fpga-dut").value.trim()));
+}
+function showDuts(duts) {
+  const rows = duts.map((d) => {
+    const tr = document.createElement("tr"); tr.dataset.slot = d.slot;
+    for (const text of [d.slot, d.type, `${d.num_inputs} × ${d.bitwidth_input} bit`, `${d.num_outputs} × ${d.bitwidth_output} bit`, "0x" + d.dut_id]) {
+      const td = document.createElement("td"); td.textContent = text; tr.append(td);
+    }
+    tr.onclick = () => { $("fpga-dut").value = d.slot; markDut(); };
+    return tr;
+  });
+  $("fpga-duts").replaceChildren(...rows);
+  markDut();
+}
+$("fpga-dut").oninput = markDut;
 function fpgaPhase(job) {
   const p = job.progress || {}, desc = p.desc || "";
   const name = ["Erasing", "Flashing", "Checking"].find((word) => desc.startsWith(word))?.toUpperCase()

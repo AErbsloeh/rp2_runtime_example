@@ -91,6 +91,7 @@ python_files = ["*_test.py"]
 pythonpath = ["."]
 testpaths = [
   "api",
+  "dashboard",
   "twin",
 ]
 

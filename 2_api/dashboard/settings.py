@@ -14,6 +14,8 @@ from api._basics.interfaces.interface_selector import InterfaceSelector
 from api._basics.interfaces.interface_serial import InterfaceSerial
 from api.device_api import DeviceAPI
 
+from .fpga_access import parse_values
+
 PROJECT_DIR = get_path_to_project()
 PROFILE_FILE = PROJECT_DIR / "run_api.json"
 LAYOUT_FILE = PROJECT_DIR / "plot_config.json"
@@ -235,19 +237,28 @@ def validate_fpga(data: dict) -> dict:
     return options
 
 
-FPGA_ACCESS_ACTIONS = ("led_on", "led_off", "led_toggle", "header", "run")
+FPGA_ACCESS_ACTIONS = ("led_on", "led_off", "led_toggle", "duts", "header", "status", "stop", "run")
 
 
 def validate_fpga_access(data: dict) -> dict:
     """Input of an access to the running FPGA design"""
-    options = {"name": str(data.get("name", ""))}
+    options: dict = {"name": str(data.get("name", ""))}
     if options["name"] not in FPGA_ACCESS_ACTIONS:
         raise ValueError(f"Unknown FPGA access: {options['name']}")
-    if options["name"] in ("header", "run"):
-        options["dut"] = number(data, "dut", 1, 0, 63, int, "DUT has to be in [0, 63]")
+    if options["name"] in ("header", "status", "stop", "run"):
+        options["dut"] = number(data, "dut", 1, 1, 63, int, "DUT has to be in [1, 63]")
     if options["name"] == "run":
-        options["adr"] = number(data, "adr", 0, 0, 63, int, "Address has to be in [0, 63]")
-        options["value"] = number(data, "value", 0, 0, 0xFFFF, int, "Value has to be in [0, 65535]")
+        options["values"] = parse_values(str(data.get("values", "")))
+        for key in ("adr_write", "adr_read"):
+            options[key] = number(data, key, 0, 0, 63, int, "Address has to be in [0, 63]")
+        options["num_outputs"] = None
+        if str(data.get("num_outputs") or "").strip():
+            message = "Number of outputs has to be in [1, 64] or empty for all"
+            options["num_outputs"] = number(data, "num_outputs", 1, 1, 64, int, message)
+        options["is_signed"] = bool(data.get("signed"))
+        options["timeout"] = number(
+            data, "timeout", 1, 0.01, 10, message="Timeout has to be in [0.01, 10] s"
+        )
     return options
 
 
