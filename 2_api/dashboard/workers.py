@@ -96,18 +96,18 @@ def fpga_worker(settings: dict, options: dict) -> None:
                 raise RuntimeError("The content of the flash differs from the bitstream")
             print("Flash content matches the bitstream", flush=True)
         if action == "start" or (action == "flash" and options["start_after"]):
-            dut.set_fpga_power_state(True)
+            dut.fpga_set_power_state(True)
             dut.fpga_do_program_reset()
             dut.fpga_do_logic_reset()
             print("FPGA started (power on, program and logic reset)", flush=True)
         if action == "power_on":
-            dut.set_fpga_power_state(True)
+            dut.fpga_set_power_state(True)
             print("FPGA power on", flush=True)
         if action in ("program_reset", "logic_reset"):
             dut.fpga_do_program_reset() if action == "program_reset" else dut.fpga_do_logic_reset()
             print(f"FPGA {action.replace('_', ' ')} done", flush=True)
         if action == "power_off":
-            dut.set_fpga_power_state(False)
+            dut.fpga_set_power_state(False)
             print("FPGA switched off", flush=True)
     finally:
         dut.close()

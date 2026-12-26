@@ -33,7 +33,7 @@ If you create a new repo and you want to use the functionalities of this Python 
 ```
 uv add "git+https://github.com/AErbsloeh/rp2_runtime_example.git"
 ```
-The packages `api` and `twin` are installed. The package `elasticai-hw-measurements` is part of this environment, `DeviceAPI` uses its protocol of the FPGA (`VerilogProtocol`). The design templates of the package (e.g. `init_project_folder`) are used in the folder `1_fpga` with its own environment (`cd 1_fpga && uv sync`), see [`1_fpga/README.md`](../1_fpga/README.md).
+The packages `api` and `twin` are installed. The package `elasticai-hw-measurements` is part of this environment, `DeviceAPI` uses its protocol of the FPGA (`VerilogProtocol`). The design templates of the package (`copy_design_files`) are used in the folder `1_fpga` with its own environment (`cd 1_fpga && uv sync`), see [`1_fpga/README.md`](../1_fpga/README.md).
 
 ## Quick Start
 Flash the firmware of `0_firmware` on the RP2xxx and run:

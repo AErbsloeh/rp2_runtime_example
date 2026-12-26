@@ -56,7 +56,6 @@ fpga_logic_t fpga_custom = {
     .spi = &spi_fpga,
     .gpio_csn = 5,
     .gpio_rstn = 6,
-    .gpio_rdy = 7,
     .init_done = false
 };
 

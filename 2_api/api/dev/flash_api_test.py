@@ -4,10 +4,10 @@ from types import SimpleNamespace
 
 import pytest
 from elasticai.fpga_testing import VerilogProtocol
+from elasticai.fpga_testing.bin_build import BitstreamVendor
 
 from api import DeviceAPI
 from api.definitions import CommandsFPGA
-from api.dev.bin_build import BitstreamVendor
 from api.dev.flash_api import FlashFPGA
 
 VENDOR = "amd"
@@ -22,7 +22,7 @@ def fake_dut(monkeypatch):
     written = []
     sets = SimpleNamespace(pagesize=256, num_pages=1024, blocksize=16)
     monkeypatch.setattr(fake_dut, "get_flash_infos", lambda: sets, raising=False)
-    monkeypatch.setattr(fake_dut, "set_fpga_power_state", lambda state: None, raising=False)
+    monkeypatch.setattr(fake_dut, "fpga_set_power_state", lambda state: None, raising=False)
     monkeypatch.setattr(fake_dut, "fpga_set_program_state", lambda state: None, raising=False)
     monkeypatch.setattr(fake_dut, "get_state", lambda: SimpleNamespace(pins=[]), raising=False)
     monkeypatch.setattr(fake_dut, "erase_flash_sector", lambda page, size: None, raising=False)
@@ -37,13 +37,16 @@ def fake_dut(monkeypatch):
 
 
 class FakeMiddleware:
-    """Model of spi_middleware.v with the echo DUT, the answer comes with the next transmission"""
+    """Model of middleware.v with the echo DUT, the answer comes with the next transmission"""
 
     def __init__(self) -> None:
         self.sel, self.din, self.dout, self.led = 0, 0, 0, True
         self.sent: list[int] = []
         self._answer = 0
-        self._head = (0x0123_4567 << 64) | (1 << 38) | (1 << 34) | (1 << 22) | (1 << 10) | (16 << 5) | 16
+        self.busy, self.done, self.results = False, False, 0
+        self._head = (
+            (0xFF29_6CC9_928B_93D7 << 64) | (1 << 38) | (1 << 34) | (1 << 22) | (1 << 10) | (16 << 5) | 16
+        )
 
     def transfer(self, data: bytes) -> bytes:
         frame = int.from_bytes(data, "big")
@@ -53,8 +56,11 @@ class FakeMiddleware:
         if cmd == 0:
             if adr & 2:
                 self.sel = (val >> 1) & 1
-            if adr & 1 and self.sel == 1:
-                self.dout = self.din
+            if adr & 1 and self.sel == 1 and not self.busy:
+                self.dout, self.done = self.din, True
+                self.results += 1
+            if adr & 16:
+                self.dout, self.busy, self.done, self.results = 0, False, False, 0
             if adr & 4:
                 self.led = bool(val & 1)
             if adr & 8:
@@ -62,12 +68,16 @@ class FakeMiddleware:
         elif cmd == 1:
             self.din = val
         out = (
-            (self._head >> (16 * (adr % 8))) & 0xFFFF
+            (self._info() >> (16 * (adr % 16))) & 0xFFFF
             if cmd == 3
             else (self.dout if self.sel == 1 else 123)
         )
         self._answer = (cmd << 22) | (adr << 16) | out
         return reply.to_bytes(3, "big")
+
+    def _info(self) -> int:
+        """Header (128 bit), status and number of results"""
+        return self._head | (self.results << 144) | (self.done << 129) | (self.busy << 128)
 
 
 @pytest.fixture
@@ -75,7 +85,7 @@ def fake_fpga(monkeypatch):
     monkeypatch.setattr(DeviceAPI, "_has_fpga", True)
     fpga = object.__new__(DeviceAPI)
     middleware = FakeMiddleware()
-    monkeypatch.setattr(fpga, "fpga_send_data", middleware.transfer, raising=False)
+    monkeypatch.setattr(fpga, "fpga_send_frame", middleware.transfer, raising=False)
     fpga.middleware = middleware
     return fpga
 
@@ -100,26 +110,47 @@ def test_fpga_header_of_the_echo_dut(fake_fpga):
     assert (header.num_duts, header.get_dut_name) == (1, "Echo")
     assert (header.num_inputs, header.num_outputs) == (1, 1)
     assert (header.bitwidth_input, header.bitwidth_output) == (16, 16)
-    assert header.dut_id == 0x0123_4567
+    assert header.dut_id == 0xFF29_6CC9_928B_93D7
 
 
-def test_transfer_sends_one_frame_with_each_call(fake_fpga):
+def test_fpga_status_of_the_echo_dut(fake_fpga):
+    fake_fpga.fpga_select_dut(1)
+    assert not fake_fpga.fpga_get_status().is_done
+
+    fake_fpga.fpga_start_test()
+    fake_fpga.fpga_start_test()
+    status = fake_fpga.fpga_wait_until_ready()
+    assert (status.is_busy, status.is_done, status.num_results) == (False, True, 2)
+
+    fake_fpga.fpga_stop_test()
+    status = fake_fpga.fpga_get_status()
+    assert (status.is_busy, status.is_done, status.num_results) == (False, False, 0)
+
+
+def test_fpga_wait_until_ready_with_busy_dut(fake_fpga):
+    fake_fpga.middleware.busy = True
+
+    with pytest.raises(TimeoutError, match="busy"):
+        fake_fpga.fpga_wait_until_ready(timeout=0.0)
+
+
+def test_fpga_transfer_data_sends_one_frame_with_each_call(fake_fpga):
     frames = bytes(range(6))
 
-    fake_fpga.transfer(frames)
+    fake_fpga.fpga_transfer_data(frames)
 
     assert fake_fpga.middleware.sent == [0x000102, 0x030405]
 
 
-def test_transfer_rejects_incomplete_frames(fake_fpga):
+def test_fpga_transfer_data_rejects_incomplete_frames(fake_fpga):
     with pytest.raises(ValueError, match="frames with 3 bytes"):
-        fake_fpga.transfer(b"\x00\x01")
+        fake_fpga.fpga_transfer_data(b"\x00\x01")
 
 
 def test_fpga_answer_of_another_request_is_rejected(fake_fpga):
     fake_fpga.fpga_select_dut(1)
     original = fake_fpga.middleware.transfer
-    fake_fpga.fpga_send_data = lambda data: (
+    fake_fpga.fpga_send_frame = lambda data: (
         b"\x00\x00\x00" if len(fake_fpga.middleware.sent) % 2 else original(data)
     )
 
@@ -149,7 +180,7 @@ def _fpga_with_frames(monkeypatch, bitwidth_data: int) -> DeviceAPI:
 
 
 @pytest.mark.parametrize("bitwidth_data", [16, 8])
-def test_fpga_send_data_with_frames_up_to_the_transmission(monkeypatch, bitwidth_data):
+def test_fpga_send_frame_with_frames_up_to_the_transmission(monkeypatch, bitwidth_data):
     fpga = _fpga_with_frames(monkeypatch, bitwidth_data)
     num_bytes = fpga._protocol.num_bytes
     reply = bytes(range(0xA0, 0xA0 + num_bytes))
@@ -164,15 +195,15 @@ def test_fpga_send_data_with_frames_up_to_the_transmission(monkeypatch, bitwidth
     monkeypatch.setattr(fpga, "_write_with_feedback", transmission, raising=False)
     frame = bytes(range(1, num_bytes + 1))
 
-    assert fpga.fpga_send_data(frame) == reply
+    assert fpga.fpga_send_frame(frame) == reply
     assert received == [frame]
 
 
-def test_fpga_send_data_rejects_frames_longer_than_the_transmission(monkeypatch):
+def test_fpga_send_frame_rejects_frames_longer_than_the_transmission(monkeypatch):
     fpga = _fpga_with_frames(monkeypatch, 24)
 
     with pytest.raises(ValueError, match="at most 3 bytes"):
-        fpga.fpga_send_data(fpga._protocol.empty())
+        fpga.fpga_send_frame(fpga._protocol.empty())
 
 
 def _stream(written: list) -> bytes:
@@ -300,7 +331,7 @@ def test_vendor_can_be_given_as_enum_or_as_lower_case_name(monkeypatch):
     monkeypatch.setattr(
         "api.dev.flash_api.FlashFPGA.extend_states_list", lambda self, states: None, raising=False
     )
-    monkeypatch.setattr("api.dev.flash_api.FlashFPGA.set_fpga_power_state", lambda self, state: None)
+    monkeypatch.setattr("api.dev.flash_api.FlashFPGA.fpga_set_power_state", lambda self, state: None)
     monkeypatch.setattr("api.dev.flash_api.FlashFPGA.fpga_set_program_state", lambda self, state: None)
     monkeypatch.setattr(DeviceAPI, "_has_fpga", True)
 
@@ -321,16 +352,19 @@ def test_has_fpga_can_only_be_read():
 @pytest.mark.parametrize(
     "name, args",
     [
-        ("set_fpga_power_state", (True,)),
+        ("fpga_set_power_state", (True,)),
         ("fpga_do_program_reset", ()),
         ("fpga_do_logic_reset", ()),
         ("fpga_toggle_led", ()),
         ("fpga_control_led", (True,)),
-        ("fpga_send_data", (b"\x00\x00\x00",)),
-        ("transfer", (b"\x00\x00\x00",)),
+        ("fpga_send_frame", (b"\x00\x00\x00",)),
+        ("fpga_transfer_data", (b"\x00\x00\x00",)),
         ("fpga_select_dut", (1,)),
         ("fpga_write_data", (0, 1)),
         ("fpga_start_test", ()),
+        ("fpga_stop_test", ()),
+        ("fpga_get_status", ()),
+        ("fpga_wait_until_ready", ()),
         ("fpga_read_data", (0,)),
         ("fpga_read_header", ()),
     ],
@@ -379,13 +413,13 @@ def test_check_echo(dut: FlashFPGA):
 @pytest.mark.fpga
 @pytest.mark.hardware
 def test_check_power_state(dut: FlashFPGA):
-    dut.set_fpga_power_state(False)
+    dut.fpga_set_power_state(False)
     assert "FPGA_PWR_EN" not in dut.get_state().pins
 
-    dut.set_fpga_power_state(True)
+    dut.fpga_set_power_state(True)
     assert "FPGA_PWR_EN" in dut.get_state().pins
 
-    dut.set_fpga_power_state(False)
+    dut.fpga_set_power_state(False)
     assert "FPGA_PWR_EN" not in dut.get_state().pins
 
 

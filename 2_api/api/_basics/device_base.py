@@ -1,7 +1,7 @@
 from collections.abc import Callable
 from pathlib import Path
-from time import sleep
-from typing import cast
+from time import monotonic, sleep
+from typing import TYPE_CHECKING, cast
 
 import numpy as np
 from elasticai.fpga_testing import ConfigurationDUT, VerilogProtocol
@@ -11,6 +11,10 @@ from ..definitions import Commands, CommandsFPGA
 from .basic_api import BasicAPI
 from .daq.live_visualize import LivePlotterChannelConfig
 from .helper import DaqDataType, DaqStreamDescription, DataAcquisitionConfig
+
+if TYPE_CHECKING:
+    # Only for the type, so the API can still be imported with an older version of the package
+    from elasticai.fpga_testing import StatusDUT
 
 NO_FPGA_MESSAGE = (
     "No FPGA is declared: set _has_fpga = True in DeviceAPI (api/device_api.py) if an FPGA is connected"
@@ -161,7 +165,7 @@ class DeviceBase(BasicAPI):
         if not self.has_fpga:
             raise RuntimeError(NO_FPGA_MESSAGE)
 
-    def set_fpga_power_state(self, state: bool) -> None:
+    def fpga_set_power_state(self, state: bool) -> None:
         """Setting the power state of the FPGA
         :param state:    Boolean value with the state of the FPGA (true = enabled, false = disabled)
         """
@@ -188,19 +192,19 @@ class DeviceBase(BasicAPI):
     def fpga_toggle_led(self) -> None:
         """Toggling the LED of the FPGA"""
         self._check_fpga()
-        self.fpga_send_data(self._protocol.toggle_led())
+        self.fpga_send_frame(self._protocol.toggle_led())
 
     def fpga_control_led(self, state: bool) -> None:
         """Controlling the LED of the FPGA
         :param:     State of the LED
         """
         self._check_fpga()
-        self.fpga_send_data(self._protocol.set_led(state))
+        self.fpga_send_frame(self._protocol.set_led(state))
 
-    def fpga_send_data(self, data: bytes) -> bytes:
-        """Instruction to send data from host computer to the FPGA and return data.
-        :param data:    Bytes with data content to the FPGA
-        :return:        Bytes with data from the FPGA
+    def fpga_send_frame(self, data: bytes) -> bytes:
+        """Sending one frame to the FPGA and receiving one frame, see fpga_transfer_data() for several frames
+        :param data:    Bytes of the frame
+        :return:        Bytes with the frame from the FPGA
         """
         self._check_fpga()
         num_bytes = self._protocol.num_bytes
@@ -213,31 +217,54 @@ class DeviceBase(BasicAPI):
         )
         return answer[:num_bytes]
 
-    def transfer(self, data: bytes) -> bytes:
+    def fpga_transfer_data(self, data: bytes) -> bytes:
         """Sending several frames of the SPI middleware, the firmware transfers one frame with each call
         :param data:    Bytes with complete frames
         :return:        Bytes with the data from the FPGA (same number as sent)
         """
         if len(data) % self._protocol.num_bytes:
             raise ValueError(f"The data has to consist of frames with {self._protocol.num_bytes} bytes")
-        return b"".join(self.fpga_send_data(frame) for frame in self._protocol.split(data))
+        return b"".join(self.fpga_send_frame(frame) for frame in self._protocol.split(data))
 
     def fpga_select_dut(self, index: int) -> None:
         """Selecting the DUT (device under test) of the FPGA design, 0 = no DUT, 1 = first DUT (e.g. echo)
         :param index:   Integer with the number of the DUT
         """
-        self.fpga_send_data(self._protocol.select_dut(index))
+        self.fpga_send_frame(self._protocol.select_dut(index))
 
     def fpga_write_data(self, adr: int, data: int) -> None:
         """Writing data into the selected DUT (the DUT takes it with fpga_start_test())
         :param adr:     Integer with the address in the DUT
         :param data:    Integer with the data (unsigned)
         """
-        self.fpga_send_data(self._protocol.write(adr, data))
+        self.fpga_send_frame(self._protocol.write(adr, data))
 
     def fpga_start_test(self) -> None:
-        """Starting the selected DUT with the written data (trigger)"""
-        self.fpga_send_data(self._protocol.trigger())
+        """Starting the selected DUT with the written data (trigger), ignored by the FPGA while the DUT is busy"""
+        self.fpga_send_frame(self._protocol.trigger())
+
+    def fpga_stop_test(self) -> None:
+        """Stopping the selected DUT, which resets it (write its data again before the next start)"""
+        self.fpga_send_frame(self._protocol.stop())
+
+    def fpga_get_status(self) -> "StatusDUT":
+        """Reading the status of the selected DUT
+        :return:    StatusDUT of elasticai.fpga_testing (is_busy, is_done, is_overflow, is_mod_ready, num_results)
+        """
+        requests = self._protocol.split(self._protocol.status_request(num_delay=0))
+        answers = b"".join(self._fpga_request(frame) for frame in requests)
+        return self._protocol.decode_status(answers, num_delay=0)
+
+    def fpga_wait_until_ready(self, timeout: float = 1.0) -> "StatusDUT":
+        """Waiting until the selected DUT is not busy anymore
+        :param timeout: Longest time in seconds
+        :return:        Last status, is_done is False if the run has no result
+        """
+        end = monotonic() + timeout
+        while (status := self.fpga_get_status()).is_busy:
+            if monotonic() > end:
+                raise TimeoutError(f"The DUT is still busy after {timeout} s")
+        return status
 
     def fpga_read_data(self, adr: int) -> int:
         """Reading the output of the selected DUT
@@ -248,6 +275,7 @@ class DeviceBase(BasicAPI):
 
     def fpga_read_header(self) -> ConfigurationDUT:
         """Reading the header information of the selected DUT (ID, type, number and bitwidth of inputs and outputs)
+        and the clock cycles of its last run
         :return:    ConfigurationDUT of elasticai.fpga_testing
         """
         words = range(BITWIDTH_HEADER // self._protocol.bitwidth_data)
@@ -259,8 +287,8 @@ class DeviceBase(BasicAPI):
         :param frame:   Bytes of a read or header frame
         :return:        Bytes of the answer frame
         """
-        self.fpga_send_data(frame)
-        answer = self.fpga_send_data(self._protocol.empty())
+        self.fpga_send_frame(frame)
+        answer = self.fpga_send_frame(self._protocol.empty())
         shift = self._protocol.bitwidth_data
         if int.from_bytes(answer, "big") >> shift != int.from_bytes(frame, "big") >> shift:
             raise RuntimeError(

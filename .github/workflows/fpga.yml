@@ -53,9 +53,9 @@ jobs:
           enable-cache: true
           cache-dependency-glob: 1_fpga/uv.lock
       - run: uv sync --frozen
-      - name: Generate the folder structure and the build scripts
+      - name: Generate the build scripts
         run: |
-          uv run python -c "from elasticai.fpga_testing import copy_oss_cad_scripts, init_project_folder; init_project_folder(); copy_oss_cad_scripts()"
+          uv run python -c "from elasticai.fpga_testing import copy_oss_cad_scripts; copy_oss_cad_scripts()"
       - name: Read the target from the Makefile
         id: target
         run: |
@@ -79,7 +79,7 @@ jobs:
             echo "Using the own design of 1_fpga/designs"
           else
             echo "No design in 1_fpga/designs, copying the default design (elasticAI.env6-mini)"
-            uv run python -c "from elasticai.fpga_testing import copy_design; copy_design.copy_design_env6mini_files()"
+            uv run python -c "from elasticai.fpga_testing import copy_design; copy_design.copy_design_files(copy_design.TargetsDevice.ENV6_MINI)"
           fi
       - run: make bitstream
       - uses: actions/upload-artifact@v4

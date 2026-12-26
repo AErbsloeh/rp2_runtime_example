@@ -27,7 +27,7 @@ if __name__ == "__main__":
         if not dut.check_bitstream_from_flash(file, 0):
             raise ValueError("Bitstream is not equal to the content of the FPGA flash!")
 
-    dut.set_fpga_power_state(True)
+    dut.fpga_set_power_state(True)
     dut.fpga_do_program_reset()
     dut.fpga_do_logic_reset()
     sleep(2)
