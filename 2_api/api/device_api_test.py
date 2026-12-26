@@ -22,7 +22,7 @@ def dut():
 def fpga(dut: DeviceAPI):
     if not DeviceAPI._has_fpga:
         pytest.skip("No FPGA declared (DeviceAPI._has_fpga is False)")
-    dut.set_fpga_power_state(True)
+    dut.fpga_set_power_state(True)
     dut.fpga_do_program_reset()
     dut.fpga_do_logic_reset()
     yield dut
@@ -30,7 +30,7 @@ def fpga(dut: DeviceAPI):
 
 def _fpga_received(api: DeviceAPI, frame: bytes) -> bool:
     shift = api._protocol.bitwidth_data
-    answer = api.fpga_send_data(api._protocol.empty())
+    answer = api.fpga_send_frame(api._protocol.empty())
     return int.from_bytes(answer, "big") >> shift == int.from_bytes(frame, "big") >> shift
 
 
@@ -55,7 +55,7 @@ def test_fpga_read_header_of_echo_dut(fpga: DeviceAPI):
     fpga.fpga_select_dut(1)
     header = fpga.fpga_read_header()
     assert header.get_dut_name == "Echo"
-    assert header.dut_id == 0x0123_4567
+    assert header.dut_id == 0xFF29_6CC9_928B_93D7
     assert (header.num_inputs, header.num_outputs) == (1, 1)
     assert (header.bitwidth_input, header.bitwidth_output) == (16, 16)
 
@@ -68,6 +68,21 @@ def test_fpga_echo_dut(fpga: DeviceAPI, value: int):
     fpga.fpga_write_data(0, value)
     fpga.fpga_start_test()
     assert fpga.fpga_read_data(0) == value
+
+
+@pytest.mark.fpga
+@pytest.mark.hardware
+def test_fpga_status_and_stop(fpga: DeviceAPI):
+    fpga.fpga_select_dut(1)
+    fpga.fpga_write_data(0, 0xBEEF)
+    fpga.fpga_start_test()
+    status = fpga.fpga_wait_until_ready()
+    assert (status.is_done, status.num_results) == (True, 1)
+    assert fpga.fpga_read_header().clock_cycles == 1
+    fpga.fpga_stop_test()
+    status = fpga.fpga_get_status()
+    assert (status.is_busy, status.is_done, status.num_results) == (False, False, 0)
+    assert fpga.fpga_read_data(0) == 0
 
 
 @pytest.mark.fpga
@@ -87,7 +102,7 @@ def test_fpga_program_reset(fpga: DeviceAPI):
     fpga.fpga_do_program_reset()
     fpga.fpga_do_logic_reset()
     fpga.fpga_select_dut(1)
-    assert fpga.fpga_read_header().dut_id == 0x0123_4567
+    assert fpga.fpga_read_header().dut_id == 0xFF29_6CC9_928B_93D7
 
 
 @pytest.mark.hardware

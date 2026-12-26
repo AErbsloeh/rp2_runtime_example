@@ -3,19 +3,28 @@ from pathlib import Path
 from time import sleep
 
 import numpy as np
+from elasticai.fpga_testing.bin_build import BitstreamReader, BitstreamVendor
 from tqdm import tqdm
 
 from .._basics.device_base import NO_FPGA_MESSAGE
 from ..definitions import CommandsFPGA as Commands
 from ..device_api import DeviceAPI
-from .bin_build import BitstreamReader, BitstreamVendor
 
 FLASH_SECTOR_BYTES = 64 * 1024
 
 
 @dataclass(frozen=True)
 class FlashInfos:
-    """Information of the flash device"""
+    """Information of the flash device
+    Attributes:
+        manu_id:    Manufacturer ID (0: the two ID commands of the flash give different values)
+        dev_id:     Device ID
+        mem_type:   Memory type of the JEDEC ID
+        capacity:   Size of the flash in bytes
+        status:     Value of the status registers
+        pagesize:   Size of a page in bytes
+        blocksize:  Size of a block in bytes
+    """
 
     manu_id: int
     dev_id: int
@@ -68,7 +77,7 @@ class FlashFPGA(DeviceAPI):
         self.extend_states_list(["FLASHING", "ERASE_FLASH"])
 
         self.__init_fpga()
-        self.set_fpga_power_state(False)
+        self.fpga_set_power_state(False)
         self.fpga_set_program_state(True)
 
     def __init_fpga(self):
@@ -207,7 +216,7 @@ class FlashFPGA(DeviceAPI):
         if len(bitstream_chunks) > sets.num_pages:
             raise ValueError("Bitstream is too long!")
 
-        self.set_fpga_power_state(False)
+        self.fpga_set_power_state(False)
         self.fpga_set_program_state(True)
         if "PROGB" in self.get_state().pins:
             raise ValueError("FPGA is not in init mode!")
