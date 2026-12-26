@@ -1,5 +1,6 @@
 import binascii
 from logging import getLogger
+from types import SimpleNamespace
 
 import pytest
 
@@ -210,3 +211,30 @@ def test_init_stops_a_daq_that_still_runs_from_a_previous_session(monkeypatch):
     assert dut._device.events[0] == "open"
     assert ("write", int(Commands.STOP_DAQ)) in dut._device.events
     assert dut._device.events[-1] == "empty"
+
+
+def test_reset_keeps_the_port_open_until_the_device_restarts(monkeypatch):
+    """The firmware reads the command with a delay and only while the port is open"""
+    clock = SimpleNamespace(now=0.0)
+    monkeypatch.setattr(basic_api, "monotonic", lambda: clock.now)
+    monkeypatch.setattr(basic_api, "sleep", lambda sec: setattr(clock, "now", clock.now + sec))
+
+    class FakeInterface:
+        host = "/dev/ttyACM0"
+        closed_at = None
+
+        @classmethod
+        def is_device_available(cls, host: str) -> bool:
+            is_restarting = cls.closed_at is None or cls.closed_at >= 0.4
+            return not (is_restarting and 0.5 <= clock.now < 1.5)
+
+        def close(self) -> None:
+            FakeInterface.closed_at = clock.now
+
+    api = object.__new__(BasicAPI)
+    api._device = FakeInterface()
+    api._threads = SimpleNamespace(is_alive=False)
+    api._write_without_feedback = lambda head: None
+    api.do_reset()
+    assert 0.5 <= FakeInterface.closed_at < 0.7
+    assert 2.0 <= clock.now < 2.5

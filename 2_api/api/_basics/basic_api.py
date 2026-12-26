@@ -1,5 +1,6 @@
 import json
 from collections.abc import Callable
+from contextlib import suppress
 from dataclasses import replace
 from logging import Logger, getLogger
 from pathlib import Path
@@ -158,15 +159,18 @@ class BasicAPI:
             self._threads.stop()
             self.stop_daq()
         self._write_without_feedback(Commands.RESET)
-        self.close()
-        self._wait_for_device()
+        self._wait_for_restart()
 
-    def _wait_for_device(self, timeout: float = 15.0, timeout_gone: float = 3.0) -> None:
-        """Waiting after the reset until the device is gone and back (USB port, network: answer of the discovery)"""
+    def _wait_for_restart(self, timeout: float = 15.0, timeout_gone: float = 3.0) -> None:
+        """Waiting after the reset until the device is gone and back (USB port, network: answer of the discovery). The
+        connection stays open until it is gone: the firmware only reads the command while the USB port is open, otherwise it
+        would be executed with the next connection"""
         interface, host = type(self._device), self._device.host
         start = monotonic()
         while monotonic() - start < timeout_gone and interface.is_device_available(host):
             sleep(0.1)
+        with suppress(OSError):  # the port does not exist anymore
+            self.close()
         start = monotonic()
         while monotonic() - start < timeout:
             if interface.is_device_available(host):

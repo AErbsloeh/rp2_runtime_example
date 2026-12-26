@@ -243,8 +243,8 @@ wheels = [
 
 [[package]]
 name = "elasticai-hw-measurements"
-version = "0.7.4.dev4+g547fcbe79"
-source = { git = "https://github.com/es-ude/elastic-ai.hw-measurements.git?branch=main#547fcbe793b2b14e92887b0bef07b5096d858679" }
+version = "0.7.4.dev6+g9f60d6b8c"
+source = { git = "https://github.com/es-ude/elastic-ai.hw-measurements.git?branch=main#9f60d6b8caea0c1c74f8295de1f055e1ca429f92" }
 dependencies = [
     { name = "h5py" },
     { name = "matplotlib" },
