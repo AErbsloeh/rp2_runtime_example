@@ -11,10 +11,13 @@ import time
 from dataclasses import dataclass, field
 from pathlib import Path
 
+from elasticai.fpga_testing import InterfaceRunner
+
 from api._basics.basic_api import SYSTEM_STREAM_NAME
 from api._basics.helper import convert_pin_state, convert_rp2_temp_value, convert_system_state
 from api.device_api import DeviceAPI
 
+from . import fpga_access
 from .settings import (
     FPGA_ACTIONS,
     LAYOUT_FILE,
@@ -130,7 +133,7 @@ class Session:
         return self.api
 
     def fpga_access(self, options: dict) -> dict:
-        """LED, header and data of the running FPGA design (VerilogProtocol of DeviceAPI)"""
+        """LED and DUTs of the running FPGA design"""
         with self.lock:
             api = self._require_idle()
             name = options["name"]
@@ -142,19 +145,30 @@ class Session:
                 message = "FPGA LED " + {"led_on": "on", "led_off": "off", "led_toggle": "toggled"}[name]
                 self.add_log(message)
                 return {"message": message}
-            api.fpga_select_dut(options["dut"])
+            device = InterfaceRunner(
+                api, bitwidth_data=api._protocol.bitwidth_data, bitwidth_adr=api._protocol.bitwidth_adr
+            )
+            if name == "duts":
+                return {"duts": fpga_access.list_duts(device)}
+            slot = options["dut"]
             if name == "header":
-                header = api.fpga_read_header()
-                try:
-                    dut_type = header.get_dut_name
-                except ValueError:
-                    dut_type = f"unknown ({header.dut_type})"
-                return {"header": {"dut_id": f"{header.dut_id:016X}", "type": dut_type, "num_duts": header.num_duts,
-                                   "num_inputs": header.num_inputs, "bitwidth_input": header.bitwidth_input,
-                                   "num_outputs": header.num_outputs, "bitwidth_output": header.bitwidth_output}}  # fmt: skip
-            api.fpga_write_data(options["adr"], options["value"])
-            api.fpga_start_test()
-            return {"value": api.fpga_read_data(options["adr"])}
+                header = fpga_access.read_header(device, slot)
+                return {"header": fpga_access.describe_header(slot, header)}
+            if name == "status":
+                return {"status": fpga_access.read_status(device, slot)}
+            if name == "stop":
+                self.add_log(f"DUT {slot} stopped")
+                return {"status": fpga_access.stop_dut(device, slot)}
+            return fpga_access.run_dut(
+                device,
+                slot,
+                values=options["values"],
+                adr_write=options["adr_write"],
+                adr_read=options["adr_read"],
+                num_outputs=options["num_outputs"],
+                is_signed=options["is_signed"],
+                timeout=options["timeout"],
+            )
 
     def run(self, func, *args):
         """Calls a method; after a failed command the late answer is dropped from the input buffer"""
