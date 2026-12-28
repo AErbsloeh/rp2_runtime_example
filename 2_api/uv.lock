@@ -986,7 +986,6 @@ wheels = [
 
 [[package]]
 name = "rp2-runtime-example"
-version = "0.0.1"
 source = { editable = "." }
 dependencies = [
     { name = "elasticai-hw-measurements" },

@@ -1,6 +1,5 @@
 [project]
 name = "rp2_runtime_example"
-version = "0.0.1"
 description = "A Python API for handling an embedded system using RPi RP2xxx"
 requires-python = ">=3.13,<3.15"
 dependencies = [
@@ -14,7 +13,7 @@ dependencies = [
   "pyserial>=3.5",
   "tqdm>=4.67.1",
 ]
-# dynamic = ["version"]
+dynamic = ["version"]
 
 [project.scripts]
 run_api = "run_api:main"  # dashboard of the device API in the browser (dashboard/)
@@ -42,7 +41,7 @@ test = [
 ]
 
 [build-system]
-requires = ["hatchling", "wheel"]
+requires = ["hatch-vcs", "hatchling"]
 build-backend = "hatchling.build"
 
 [tool.coverage.run]
@@ -75,6 +74,7 @@ only-packages = true
 
 [tool.hatch.version]
 source = "vcs"
+raw-options = { root = ".." }  # .git is in the folder above
 
 [tool.pytest]
 addopts = ["--import-mode=importlib"]

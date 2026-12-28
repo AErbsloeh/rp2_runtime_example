@@ -31,7 +31,7 @@ In the last step, you activate the Python Environment of your venv. Python 3.13 
 
 If you create a new repo and you want to use the functionalities of this Python tool. Then please initialise the project.toml using `uv` and write the following code into the terminal.
 ```
-uv add "git+https://github.com/AErbsloeh/rp2_runtime_example.git"
+uv add "git+https://github.com/AErbsloeh/rp2_runtime_example.git#subdirectory=2_api"
 ```
 The packages `api` and `twin` are installed. The package `elasticai-hw-measurements` is part of this environment, `DeviceAPI` uses its protocol of the FPGA (`VerilogProtocol`). The design templates and build scripts of the package are used in the folder `1_fpga` with its own environment, see [`1_fpga/README.md`](../1_fpga/README.md).
 
