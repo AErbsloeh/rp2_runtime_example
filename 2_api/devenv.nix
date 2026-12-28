@@ -51,7 +51,7 @@ in {
     };
     run_tests_local = {
       exec = ''
-        devenv tasks run check:local && devenv tasks run test:hardware
+        devenv tasks run test:hardware
       '';
     };
   };
@@ -61,11 +61,17 @@ in {
       exec = ''
         ${uv_run} pytest -m 'not (simulation or hardware)' --reruns 3
       '';
+      after = [
+        "check:python-lint"
+        "check:python-types"
+        "check:toml-lint"
+      ];
     };
     "test:hardware" = {
       exec = ''
         ${uv_run} pytest -m 'hardware' --reruns 1
       '';
+      after = ["check:local"];
     };
     "test:all" = {
       exec = ''
@@ -87,13 +93,9 @@ in {
         ${uv_run} ty check .
       '';
     };
+    # Order: all checks (parallel), then the tests one after the other
     "check:local" = {
-      after = [
-        "test:fast"
-        "check:python-lint"
-        "check:python-types"
-        "check:toml-lint"
-      ];
+      after = ["test:fast"];
     };
   };
 }

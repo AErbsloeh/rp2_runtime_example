@@ -56,6 +56,11 @@ in {
       exec = ''
         ${uv_run} pytest -m simulation
       '';
+      after = [
+        "check:python-lint"
+        "check:python-types"
+        "check:toml-lint"
+      ];
     };
     "check:toml-lint" = {
       exec = ''
@@ -77,13 +82,9 @@ in {
         ${uv_run} pip-audit
       '';
     };
+    # Order: all checks (parallel), then the tests one after the other
     "check:local" = {
-      after = [
-        "check:python-lint"
-        "check:python-types"
-        "check:toml-lint"
-        "test:simulation"
-      ];
+      after = ["test:simulation"];
     };
   };
 }
