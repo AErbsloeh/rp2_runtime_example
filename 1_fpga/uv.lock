@@ -301,9 +301,10 @@ wheels = [
 
 [[package]]
 name = "elasticai-hw-measurements"
-version = "0.7.4.dev8+geb60299c6"
-source = { git = "https://github.com/es-ude/elastic-ai.hw-measurements.git?branch=main#eb60299c6fab6002c8293aaa5a3d8082df9ada6b" }
+version = "0.7.5.dev2+g9c43b7b88"
+source = { git = "https://github.com/es-ude/elastic-ai.hw-measurements.git?branch=main#9c43b7b88d0156a6c1001b9b789202f3a366ddf8" }
 dependencies = [
+    { name = "fpga-build-tools" },
     { name = "h5py" },
     { name = "matplotlib" },
     { name = "numpy" },
@@ -368,6 +369,11 @@ wheels = [
     { url = "https://files.pythonhosted.org/packages/36/5e/223b6d058881bf638bc79cc7e81d3dfcb8b51b72ba638ac75b6023b40dec/fonttools-4.69.1-cp314-cp314t-win_arm64.whl", hash = "sha256:1cc82d3dc7bbd22f5413f5f106d9bfce90e77d9eca0ae5a73d8f5bdb91476efd", size = 2962010, upload-time = "2026-11-25T17:03:41.014Z" },
     { url = "https://files.pythonhosted.org/packages/43/ef/3575cacafe63d7d78b639e815bb3637cd0a66c6365efc5aed636a92cdb12/fonttools-4.69.1-py3-none-any.whl", hash = "sha256:20e9dfac71694d9eeae48bb53c877bdf43b914794d69a769940728a1929cc835", size = 1301769, upload-time = "2026-11-25T17:04:19.256Z" },
 ]
+
+[[package]]
+name = "fpga-build-tools"
+version = "0.1.2"
+source = { git = "https://github.com/AErbsloeh/fpga_build_tools?branch=main#873e4966e0bae7af16e9098d8aa6ce8700148eb1" }
 
 [[package]]
 name = "h5py"

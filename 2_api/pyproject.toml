@@ -4,6 +4,7 @@ description = "A Python API for handling an embedded system using RPi RP2xxx"
 requires-python = ">=3.13,<3.15"
 dependencies = [
   "elasticai-hw-measurements",
+  "fpga-build-tools",
   "h5py>=3.15.1",
   "numpy>=2.3.4",
   "psutil>=7.1.3",
@@ -176,3 +177,4 @@ default-groups = ["dev", "lint", "test"]
 
 [tool.uv.sources]
 elasticai-hw-measurements = { git = "https://github.com/es-ude/elastic-ai.hw-measurements.git", branch = "main" }
+fpga-build-tools = { git = "https://github.com/AErbsloeh/fpga_build_tools", branch = "main" }

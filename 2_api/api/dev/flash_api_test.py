@@ -4,7 +4,7 @@ from types import SimpleNamespace
 
 import pytest
 from elasticai.fpga_testing import VerilogProtocol
-from elasticai.fpga_testing.bin_build import BitstreamVendor
+from fpga_build_tools import BitstreamVendor
 
 from api import DeviceAPI
 from api.definitions import CommandsFPGA

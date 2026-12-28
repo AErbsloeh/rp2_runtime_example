@@ -3,7 +3,7 @@ from pathlib import Path
 from time import sleep
 
 import numpy as np
-from elasticai.fpga_testing.bin_build import BitstreamReader, BitstreamVendor
+from fpga_build_tools import BitstreamReader, BitstreamVendor
 from tqdm import tqdm
 
 from .._basics.device_base import NO_FPGA_MESSAGE
