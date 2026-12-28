@@ -25,7 +25,6 @@ endif()
 # ===================================================================================
 set(PICO_BOARD pico2 CACHE STRING "Board type")
 option(USE_LOCAL_RUNTIME_LIBRARY "Use local rp2_runtime_library" OFF)
-set(PROGRAM_VERSION "0.1")
 
 # set the transport backend (either usb, wifi, bt, eth_tcp or eth_udp, only one radio backend per firmware)
 # eth_tcp / eth_udp: Ethernet with the W5500, configuration in transport_eth_config.h
@@ -38,6 +37,22 @@ project(main C CXX ASM)
 
 # Initialise the Raspberry Pi Pico SDK
 pico_sdk_init()
+
+# Version of the last Git tag (e.g. v1.2.0), read while configuring. Without Git or a tag it is 0.0.0
+set(PROGRAM_VERSION "0.0.0")
+find_package(Git QUIET)
+if(GIT_FOUND)
+    execute_process(
+        COMMAND ${GIT_EXECUTABLE} describe --tags --match "v[0-9]*.[0-9]*"
+        WORKING_DIRECTORY ${CMAKE_CURRENT_LIST_DIR}
+        OUTPUT_VARIABLE GIT_VERSION
+        OUTPUT_STRIP_TRAILING_WHITESPACE
+        ERROR_QUIET
+    )
+    if(GIT_VERSION MATCHES "^v([0-9]+\\.[0-9]+.*)$")
+        set(PROGRAM_VERSION "${CMAKE_MATCH_1}")
+    endif()
+endif()
 
 # Add executable. Default name is the project name
 add_executable(main 

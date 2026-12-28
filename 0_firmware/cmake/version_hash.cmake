@@ -21,6 +21,12 @@ foreach(var SRC_DIR C_COMPILER PROGRAM_VERSION TEMPLATE OUTPUT)
     endif()
 endforeach()
 
+if(NOT PROGRAM_VERSION MATCHES "^([0-9]+)\\.([0-9]+)")
+    message(FATAL_ERROR "version_hash.cmake: ${PROGRAM_VERSION} is not a version like 1.2.0")
+endif()
+set(PROGRAM_VERSION_MAJOR ${CMAKE_MATCH_1})
+set(PROGRAM_VERSION_MINOR ${CMAKE_MATCH_2})
+
 file(GLOB_RECURSE SOURCE_FILES RELATIVE ${SRC_DIR} ${SRC_DIR}/*.c ${SRC_DIR}/*.h ${SRC_DIR}/*.pio)
 list(FILTER SOURCE_FILES EXCLUDE REGEX "(^|/)build[^/]*/")
 list(SORT SOURCE_FILES)

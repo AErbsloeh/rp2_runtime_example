@@ -34,8 +34,8 @@ void get_charac_system(void){
     buffer_send[6] = 0x00;
     buffer_send[7] = (uint8_t)(temp_raw >> 0);
     buffer_send[8] = (uint8_t)(temp_raw >> 8);
-    buffer_send[9] = PROGRAM_VERSION[0]-48;
-    buffer_send[10] = PROGRAM_VERSION[2]-48;
+    buffer_send[9] = PROGRAM_VERSION_MAJOR;
+    buffer_send[10] = PROGRAM_VERSION_MINOR;
     /* Hash of the C sources without comments (version.h) for byte 11 to 14 */
     uint32_t hash = PROGRAM_HASH;
     for(uint8_t idx = 0; idx < 4; idx++){
